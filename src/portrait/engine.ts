@@ -7,6 +7,8 @@ export const EXPRESSIONS = [
   'closed', 'half', 'shock', 'ouch', 'scared', 'scrunch', 'dizzy', 'angry', 'cry',
   'hearts', 'grin', 'deadpan', 'wind', 'sick',
 ];
+const portraitFiles = Object.keys(import.meta.glob('/public/portrait/*.png', { query: '?url' }));
+const availableExpressions = EXPRESSIONS.filter(name => portraitFiles.includes('/public/portrait/' + name + '.png'));
 
 const OVER = 1.7, N = 72, M = N + 1, SPAN = OVER / N, ORIGIN = 0.5 - OVER / 2;
 const WOBBLE = 2.3 * 2 * Math.PI, REACH = 0.085 / SPAN, C = REACH * WOBBLE;
@@ -35,10 +37,12 @@ type Hold = { u: number; v: number; list: number[][]; px: number; py: number };
 export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fallback: HTMLImageElement): () => void {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
   if (!gl) return () => {};
+  let disposed = false;
 
   const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o; };
   const pr = gl.createProgram()!;
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+  const vertexShader = sh(gl.VERTEX_SHADER, VS), fragmentShader = sh(gl.FRAGMENT_SHADER, FS);
+  gl.attachShader(pr, vertexShader); gl.attachShader(pr, fragmentShader);
   gl.linkProgram(pr); gl.useProgram(pr);
   const U = (n: string) => gl.getUniformLocation(pr, n);
   gl.uniform1f(U('overS'), OVER); gl.uniform1i(U('faceA'), 0); gl.uniform1i(U('faceB'), 1);
@@ -52,13 +56,15 @@ export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fall
   for (let k = 0; k < count; k++) { restX[k] = rest[k * 2]; restY[k] = rest[k * 2 + 1]; }
   const idx = new Uint16Array(N * N * 6);
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * M + i, b = a + 1, c = a + M, d = c + 1; idx.set([a, c, b, b, c, d], k); k += 6; }
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, rest, gl.STATIC_DRAW);
+  const restBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, restBuffer); gl.bufferData(gl.ARRAY_BUFFER, rest, gl.STATIC_DRAW);
   const aa = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(aa); gl.vertexAttribPointer(aa, 2, gl.FLOAT, false, 0, 0);
   const dynBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf); gl.bufferData(gl.ARRAY_BUFFER, dyn, gl.DYNAMIC_DRAW);
   const ad = gl.getAttribLocation(pr, 'd'), as = gl.getAttribLocation(pr, 's');
   gl.enableVertexAttribArray(ad); gl.vertexAttribPointer(ad, 2, gl.FLOAT, false, 12, 0);
   gl.enableVertexAttribArray(as); gl.vertexAttribPointer(as, 1, gl.FLOAT, false, 12, 8);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  const indexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
 
   let brush: Hold | null = null;
@@ -115,7 +121,7 @@ export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fall
     const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = `${BASE}${name}.png`;
   });
   async function take(name: string) {
-    const img = await load(name); if (!img) return;
+    const img = await load(name); if (!img || disposed) return;
     const t = gl!.createTexture()!; gl!.activeTexture(gl!.TEXTURE5); gl!.bindTexture(gl!.TEXTURE_2D, t);
     gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, img);
     for (const [p, v] of [[gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_MIN_FILTER, gl!.LINEAR], [gl!.TEXTURE_MAG_FILTER, gl!.LINEAR]]) gl!.texParameteri(gl!.TEXTURE_2D, p, v);
@@ -143,6 +149,7 @@ export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fall
   };
 
   const onMove = (e: PointerEvent) => {
+    if (!visible || !ready) return;
     const now = performance.now(), dx = e.clientX - lastX, dy = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY; mx = e.clientX; my = e.clientY;
     [pu, pv] = toUv(mx, my); speed += Math.hypot(dx, dy) * 0.004;
@@ -177,7 +184,11 @@ export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fall
   addEventListener('pointermove', onMove); wrap.addEventListener('pointerdown', onDown);
   addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
 
-  const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; }); io.observe(canvas);
+  const io = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (!visible) { cancelAnimationFrame(raf); raf = 0; }
+    else if (ready && !raf && !disposed) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }); io.observe(wrap);
   const ro = new ResizeObserver(() => {
     const r = Math.min(devicePixelRatio || 1, 2), b = canvas.getBoundingClientRect();
     canvas.width = b.width * r; canvas.height = b.height * r; gl.viewport(0, 0, canvas.width, canvas.height);
@@ -237,13 +248,19 @@ export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fall
   }
 
   (async () => {
-    await take('rest'); if (!tex.rest) return;
-    fallback.style.visibility = 'hidden'; ready = true; raf = requestAnimationFrame(frame);
-    await Promise.all(EXPRESSIONS.map(take));
+    await take('rest'); if (!tex.rest || disposed) return;
+    fallback.style.visibility = 'hidden'; ready = true;
+    if (visible) raf = requestAnimationFrame(frame);
+    await Promise.all(availableExpressions.map(take));
   })();
 
   return () => {
+    disposed = true;
+    fallback.style.removeProperty('visibility');
     cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
+    Object.values(tex).forEach(texture => gl.deleteTexture(texture));
+    gl.deleteBuffer(restBuffer); gl.deleteBuffer(dynBuf); gl.deleteBuffer(indexBuffer);
+    gl.deleteProgram(pr); gl.deleteShader(vertexShader); gl.deleteShader(fragmentShader);
     removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
     wrap.removeEventListener('pointerdown', onDown);
     contactBtns.forEach((b) => { b.removeEventListener('pointerenter', hoverOn); b.removeEventListener('pointerleave', hoverOff); });

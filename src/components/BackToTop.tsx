@@ -18,7 +18,7 @@ export default function BackToTop() {
         <motion.button
           type="button"
           aria-label="Back to top"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={() => window.scrollTo({ top: 0 })}
           className="fixed bottom-6 right-6 z-[70] flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#D7E2EA] bg-[#0C0C0C]/80 text-[#D7E2EA] backdrop-blur transition-colors hover:bg-[#D7E2EA] hover:text-[#0C0C0C]"
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}

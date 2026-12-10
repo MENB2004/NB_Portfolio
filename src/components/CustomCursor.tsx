@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 
 /** Follower ring. Grows over links/buttons, shows a label over [data-cursor="..."]. */
 export default function CustomCursor() {
@@ -10,11 +10,11 @@ export default function CustomCursor() {
   const [label, setLabel] = useState('');
   const [hover, setHover] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!fine || reduce) return;
+    if (!fine || reduce) { setEnabled(false); return; }
     setEnabled(true);
 
     const move = (e: MouseEvent) => {
@@ -26,7 +26,7 @@ export default function CustomCursor() {
     };
     window.addEventListener('mousemove', move);
     return () => window.removeEventListener('mousemove', move);
-  }, [x, y]);
+  }, [x, y, reduce]);
 
   if (!enabled) return null;
 
