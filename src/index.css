@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  background: #0c0c0c;
+  font-family: 'Kanit', sans-serif;
+}
+
+.hero-heading {
+  background: linear-gradient(180deg, #646973 0%, #bbccd7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Hero living portrait */
+.hero-portrait-wrap {
+  position: absolute;
+  left: 50%;
+  z-index: 10;
+  width: 440px;
+  top: 51%;
+  transform: translate(-50%, -50%);
+  touch-action: pan-y;
+}
+@media (min-width: 640px) { .hero-portrait-wrap { width: 540px; top: 52%; } }
+@media (min-width: 768px) { .hero-portrait-wrap { width: 620px; top: 52.5%; } }
+@media (min-width: 1024px) { .hero-portrait-wrap { width: clamp(480px, 76vh, 46vw); top: 53%; } }
+.hero-portrait-inner { position: relative; will-change: transform; }
+.hero-portrait-inner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+#faceGl { position: absolute; left: -35%; top: -35%; width: 170%; height: 170%; pointer-events: none; }
