@@ -16,8 +16,8 @@
 | **Phase B** | Fix image/asset checks, navigation & hero upgrade | **Completed** | Removed after completion |
 | **Phase C** | Update About & Skills sections | **Completed** | Removed after completion |
 | **Phase D** | Implement detailed Project Showcase (README-verified) | **Completed** | Removed after completion |
-| **Phase E** | Add live/cached GitHub integration (`MENB2004`) | Pending | `phase/PHASE-E.md` |
-| **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | Pending | `phase/PHASE-F.md` |
+| **Phase E** | Add live/cached GitHub integration (`MENB2004`) | **Completed** | Removed after completion |
+| **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | **Completed** | Removed after completion |
 | **Phase G** | Implement Interactive Terminal, `Ctrl+K` Palette & Contact updates | Pending | `phase/PHASE-G.md` |
 | **Phase H** | Responsive testing, performance, SEO, build & deployment readiness | Pending | `phase/PHASE-H.md` |
 
@@ -66,20 +66,20 @@
   - `05 — AQUAGUARD` (Community water pollution initiative — accurately scoped, no IoT claims, no fabricated repository URL)
 - [x] Upgrade `src/sections/ProjectsSection.tsx` & modal dialog with domain filters, card problem/contribution summaries, structured modal blocks (`Problem Statement`, `Solution`, `My Contribution`, `Implementation Notes`), and enhanced architecture diagram cards for `VaakyaSign` & `AquaGuard`
 
-### Phase E — GitHub Integration `[PENDING]`
-- [ ] Implement server-side cached GitHub API endpoint (`/api/github` in `server/github.mjs`) wired into both `vite.config.ts` (dev/preview) and `server/start.mjs` (production), with response caching and rate-limit/offline error handling
-- [ ] Add resilient fallback metadata/caching so static builds degrade cleanly without exposing tokens or fabricating stats
-- [ ] Build `src/sections/GitHubSection.tsx` showing:
-  - GitHub profile card (`MENB2004` — Nived B, avatar, bio/handle, public repo count from API, direct profile link)
-  - Highlighted public repositories from `MENB2004` (name, primary language, description, stars/forks, updated date, direct repo link)
-  - Loading skeleton, empty state, and rate-limit/error fallback states
-  - `View All Repositories` CTA (`https://github.com/MENB2004?tab=repositories`)
+### Phase E — GitHub Integration `[COMPLETED]`
+- [x] Implement server-side cached GitHub API endpoint (`/api/github` in `server/github.mjs`) wired into both `vite.config.ts` (dev/preview) and `server/start.mjs` (production), with response caching, deduplicated inflight requests, and rate-limit/offline error handling
+- [x] Add resilient client `sessionStorage` cache and unauthenticated public GitHub API fallback for static hosting without exposing tokens or fabricating stats
+- [x] Build `src/sections/GitHubSection.tsx` showing:
+  - GitHub profile card (`MENB2004` — Nived B, avatar, handle, live public repo/follower counts, recent public events when available, direct profile link)
+  - Public repository showcase with Featured / All / Language filters, language badge, description, stars & forks from API, updated date, and direct repo links
+  - Loading skeleton, empty state, and retryable rate-limit/error fallback states
+  - `View all repositories` CTA (`https://github.com/MENB2004?tab=repositories`)
 
-### Phase F — Experience, Education, Security Minded & Beyond Code `[PENDING]`
-- [ ] Make Experience entries cleanly support configurable `date`, `organization`, and `description` fields without inventing employers or dates
-- [ ] Make Education entries cleanly support configurable `department`, `relevantCoursework`, and `certifications` fields (`M.Tech Cybersecurity`, Digital University Kerala; `B.Tech Computer Science`, Sree Buddha College of Engineering)
-- [ ] Build dedicated **`SECURITY MINDED.`** section (`src/sections/SecuritySection.tsx`) showcasing password security research (MVS/PSI/entropy), secure API & application design, authentication/authorization concepts, vulnerability assessment learning, and an interactive/dark-themed secure development workflow visual (without claiming unverified pentest certs/experience)
-- [ ] Ensure `Beyond Code` includes technology exploration, gaming, anime, creative experimentation, and learning new technologies
+### Phase F — Experience, Education, Security Minded & Beyond Code `[COMPLETED]`
+- [x] Update Experience entries with configurable `date`, `organization`, and `description` fields rendered when present (without inventing employers or dates)
+- [x] Update Education entries with configurable `department`, `relevantCoursework`, and `certifications` fields (`M.Tech Cybersecurity`, Digital University Kerala; `B.Tech Computer Science`, Sree Buddha College of Engineering)
+- [x] Build dedicated **`SECURITY MINDED.`** section (`src/sections/SecuritySection.tsx`) showcasing password security research (MVS/PSI/entropy), secure API & application design, authentication/authorization concepts, vulnerability assessment learning, and an interactive dark-themed 4-stage secure development workflow visual
+- [x] Update `Beyond Code` to include technology exploration, gaming, anime, creative experimentation, and learning new technologies
 
 ### Phase G — Interactive Features & Contact `[PENDING]`
 - [ ] Implement interactive terminal modal/drawer (`help`, `about`, `skills`, `projects`, `github`, `contact`, plus `clear`/`resume`) accessible via floating trigger / `Ctrl+K` / keyboard shortcut

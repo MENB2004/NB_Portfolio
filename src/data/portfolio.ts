@@ -17,6 +17,9 @@ export const profile = {
   ],
   email: 'nb2004416@gmail.com',
   github: 'https://github.com/MENB2004',
+  githubUsername: 'MENB2004',
+  githubEndpoint: '/api/github',
+  featuredRepos: ['Naam', 'Password_mutation', 'Vaakyasign', 'Smart-Resume-AI', 'Malayalam_Q-A-', 'PitchPulse_AI'],
   linkedin: 'https://www.linkedin.com/in/nived-b-9bb47b27b',
   instagram: 'https://www.instagram.com/__mr__nb__2k4__',
   resumePdf: '/resume/Nived_B_Resume.pdf',
@@ -251,26 +254,43 @@ export const projects: Project[] = [
   },
 ];
 
-interface Experience {
+export interface Experience {
   title: string;
   kind: string;
   organization?: string;
   date?: string;
+  description?: string;
 }
 
 export const experience: Experience[] = [
-  { kind: 'Internship', title: 'Full-stack development internship' },
-  { kind: 'Development program', title: 'Student Development Program in Full Stack Web Development with AI Tools' },
-  { kind: 'Certification', title: 'Problem Solving through Programming in C', organization: 'NPTEL' },
+  {
+    kind: 'Internship',
+    title: 'Full-stack development internship',
+    description: 'Applied frontend and backend web development practices to build structured application features.',
+  },
+  {
+    kind: 'Development program',
+    title: 'Student Development Program in Full Stack Web Development with AI Tools',
+    description: 'Explored end-to-end web development workflows paired with modern AI-assisted developer tooling.',
+  },
+  {
+    kind: 'Certification',
+    title: 'Problem Solving through Programming in C',
+    organization: 'NPTEL',
+    description: 'Completed foundational algorithmic problem solving and structured programming coursework in C.',
+  },
 ];
 
 export interface Education {
   qualification: string;
   institution: string;
   course: string;
+  department?: string;
   startYear?: string;
   graduationYear: string;
   expectedGraduation?: boolean;
+  relevantCoursework?: string[];
+  certifications?: string[];
 }
 
 export const education: Education[] = [
@@ -278,22 +298,89 @@ export const education: Education[] = [
     qualification: 'M.Tech',
     institution: 'Digital University Kerala',
     course: 'Cybersecurity',
+    department: 'School of Computer Science & Engineering',
     startYear: '2026',
     graduationYear: '2028',
     expectedGraduation: true,
+    relevantCoursework: ['Application Security', 'Password & Entropy Research', 'Secure Systems Engineering'],
+    certifications: [],
   },
   {
     qualification: 'B.Tech',
     institution: 'Sree Buddha College of Engineering',
     course: 'Computer Science',
+    department: 'Department of Computer Science & Engineering',
     startYear: '2022',
     graduationYear: '2026',
+    relevantCoursework: ['Data Structures & Algorithms', 'Database Management Systems', 'Computer Networks', 'Software Engineering'],
+    certifications: ['NPTEL: Problem Solving through Programming in C'],
+  },
+];
+
+export interface SecurityFocusItem {
+  id: string;
+  title: string;
+  summary: string;
+}
+
+export const securityFocus: SecurityFocusItem[] = [
+  {
+    id: 'password-research',
+    title: 'Password Security & Entropy Analysis',
+    summary:
+      'Studying why conventional Shannon entropy overrates human-mutated passwords, modeled through MVS and Password Security Index (PSI) in Password Mutation Analyzer.',
+  },
+  {
+    id: 'secure-api',
+    title: 'Secure Application & API Design',
+    summary:
+      'Structuring explicit input validation, payload bounds, safe error messages, rate limiting, and server-side token isolation so secrets never reach the browser.',
+  },
+  {
+    id: 'auth-access',
+    title: 'Authentication & Access Boundaries',
+    summary:
+      'Separating role-based workflows across citizen, authority, and field-officer portals while verifying authorization checks at every backend boundary.',
+  },
+  {
+    id: 'vuln-learning',
+    title: 'Vulnerability Assessment Concepts',
+    summary:
+      'Practicing defensive review habits, predictable-pattern modeling, and structured application security learning across academic projects.',
+  },
+];
+
+export const securityWorkflow = [
+  {
+    step: '01',
+    stage: 'Threat & Input Boundary',
+    detail: 'Validate schemas, enforce strict lengths and content types, and reject malformed payloads before business logic runs.',
+    practice: 'Server-side schema validation & payload caps',
+  },
+  {
+    step: '02',
+    stage: 'Auth & Role Isolation',
+    detail: 'Separate public, staff, and administrative privileges with explicit session checks and zero client-exposed secrets.',
+    practice: 'Role-scoped portals & server-only API keys',
+  },
+  {
+    step: '03',
+    stage: 'Entropy & Abuse Testing',
+    detail: 'Evaluate credential predictability, mutation patterns, rate limits, and edge-case failure modes during development.',
+    practice: 'MVS/PSI password modeling & request throttling',
+  },
+  {
+    step: '04',
+    stage: 'Hardened Delivery',
+    detail: 'Ship with safe HTTP headers (nosniff, cache controls), resilient fallback states, and minimal attack surface.',
+    practice: 'Safe headers, path confinement & graceful errors',
   },
 ];
 
 export const interests = [
-  { name: 'Gaming', description: 'Game worlds, mechanics and the systems behind them.' },
-  { name: 'Anime', description: 'Visual storytelling, character design and motion.' },
-  { name: '3D experimentation', description: 'Exploring shape, light and space through digital models.' },
-  { name: 'Technology exploration', description: 'Learning new tools by building small experiments.' },
+  { name: 'Technology exploration', description: 'Exploring emerging software architectures, security tooling, and developer ecosystems.' },
+  { name: 'Gaming', description: 'Analyzing game worlds, interactive mechanics, and the real-time systems behind them.' },
+  { name: 'Anime', description: 'Appreciating visual storytelling, character craft, cinematography, and motion.' },
+  { name: 'Creative experimentation', description: 'Experimenting with 3D shape, light, spatial geometry, and interactive web canvases.' },
+  { name: 'Learning new technologies', description: 'Picking up new frameworks, languages, and concepts through hands-on prototypes.' },
 ];

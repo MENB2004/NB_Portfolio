@@ -5,7 +5,9 @@ import MarqueeSection from './sections/MarqueeSection';
 import AboutSection from './sections/AboutSection';
 import SkillsSection from './sections/SkillsSection';
 import ProjectsSection from './sections/ProjectsSection';
+import GitHubSection from './sections/GitHubSection';
 import { ExperienceSection, EducationSection, BeyondSection } from './sections/BackgroundSections';
+import SecuritySection from './sections/SecuritySection';
 import ContactSection from './sections/ContactSection';
 import CustomCursor from './components/CustomCursor';
 import ScrollProgress from './components/ScrollProgress';
@@ -38,8 +40,8 @@ export default function App() {
   return <MotionConfig reducedMotion="user">
     <ScrollProgress /><CustomCursor /><Navbar />
     <main id="main" tabIndex={-1}>
-      <HeroSection /><MarqueeSection /><AboutSection /><SkillsSection /><ProjectsSection />
-      <ExperienceSection /><EducationSection /><BeyondSection /><ContactSection />
+      <HeroSection /><MarqueeSection /><AboutSection /><SkillsSection /><ProjectsSection /><GitHubSection />
+      <ExperienceSection /><EducationSection /><SecuritySection /><BeyondSection /><ContactSection />
     </main>
     <BackToTop />
   </MotionConfig>;

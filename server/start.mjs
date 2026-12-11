@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, resolve, sep } from 'node:path';
 import { contactMiddleware } from './contact.mjs';
+import { githubMiddleware } from './github.mjs';
 
 const root = fileURLToPath(new URL('../dist', import.meta.url));
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.txt': 'text/plain' };
@@ -27,7 +28,7 @@ async function serve(request, response) {
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '127.0.0.1';
 createServer((req, res) => {
-  contactMiddleware(req, res, () => serve(req, res)).catch(() => {
+  contactMiddleware(req, res, () => githubMiddleware(req, res, () => serve(req, res))).catch(() => {
     if (!res.headersSent) res.writeHead(500);
     res.end();
   });

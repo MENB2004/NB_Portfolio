@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { profile } from './src/data/portfolio.ts';
 import { contactMiddleware } from './server/contact.mjs';
+import { githubMiddleware } from './server/github.mjs';
 
 export default defineConfig(({ mode }) => {
   const site = loadEnv(mode, '.', 'PORTFOLIO_').PORTFOLIO_SITE_URL || profile.siteUrl;
@@ -10,8 +11,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), {
       name: 'portfolio',
-      configureServer(server) { server.middlewares.use(contactMiddleware); },
-      configurePreviewServer(server) { server.middlewares.use(contactMiddleware); },
+      configureServer(server) { server.middlewares.use(contactMiddleware); server.middlewares.use(githubMiddleware); },
+      configurePreviewServer(server) { server.middlewares.use(contactMiddleware); server.middlewares.use(githubMiddleware); },
       transformIndexHtml() {
         const properties = { 'og:type': 'website', 'og:title': title, 'og:description': profile.introduction, 'og:image': socialImage, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': profile.name + ' developer portfolio', ...(site ? { 'og:url': site } : {}) };
         return [
