@@ -6,7 +6,7 @@ export const profile = {
   subtitle: 'Developer. Builder. Innovator.',
   introduction: 'I build digital experiences, intelligent systems and technology-driven solutions that solve real-world problems.',
   about: [
-    "Hello! I'm Niveth, a technology enthusiast and developer interested in building meaningful digital solutions.",
+    "Hello! I'm Nived, a technology enthusiast and developer interested in building meaningful digital solutions.",
     'I enjoy exploring software development, cybersecurity, artificial intelligence and emerging technologies.',
     'From developing full-stack applications to experimenting with computer vision, machine learning and engineering technologies, I enjoy turning ideas into functional solutions.',
     'I believe in continuous learning, practical experimentation and building technology that makes a difference.',
