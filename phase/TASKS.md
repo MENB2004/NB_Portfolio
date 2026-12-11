@@ -19,7 +19,7 @@
 | **Phase E** | Add live/cached GitHub integration (`MENB2004`) | **Completed** | Removed after completion |
 | **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | **Completed** | Removed after completion |
 | **Phase G** | Implement Interactive Terminal, `Ctrl+K` Palette & Contact updates | **Completed** | Removed after completion |
-| **Phase H** | Responsive testing, performance, SEO, build & deployment readiness | Pending | `phase/PHASE-H.md` |
+| **Phase H** | Responsive testing, performance, SEO, build & deployment readiness | **Completed** | Removed after completion |
 
 ---
 
@@ -88,8 +88,8 @@
 - [x] Verify copy email, GitHub/LinkedIn/Instagram links, résumé download (`/resume/Nived_B_Resume.pdf`), and Navbar triggers
 - [x] Add consistent minimal footer (`src/components/Footer.tsx`) with branding, tagline, section links, social links, and Terminal / Quick Nav triggers
 
-### Phase H — Responsiveness, Performance, SEO & Final Verification `[PENDING]`
-- [ ] Audit responsive layouts across Desktop, Laptop, Tablet, and Mobile (zero horizontal overflow, typography scaling, avatar spacing, touch targets, keyboard accessibility, reduced-motion support)
-- [ ] Verify SEO & Open Graph tags, `favicon.png`, `404.html`, image lazy loading, caching headers
-- [ ] Run `npm run lint`, `npm run build` (`tsc && vite build`), and verify production preview/server behavior
-- [ ] Remove completed phase file (`PHASE-H.md`) and update `TASKS.md` with final verified status
+### Phase H — Responsiveness, Performance, SEO & Final Verification `[COMPLETED]`
+- [x] Audit responsive layouts across Desktop, Laptop, Tablet, and Mobile (zero horizontal overflow, fluid typography, mobile Hero height & touch target sizing, command palette mobile layout, reduced-motion support)
+- [x] Update and verify SEO & Open Graph / Twitter metadata (`Nived B. — Cybersecurity & Software Developer`), `favicon.png`, `404.html`, image lazy loading, and caching headers
+- [x] Run `npm run lint` (`oxlint --deny-warnings src server vite.config.ts`) and `npm run build` (`tsc && vite build`), plus production HTTP server smoke checks (`server/start.mjs`)
+- [x] Remove completed `PHASE-H.md` and retain `TASKS.md` as the main completed task record

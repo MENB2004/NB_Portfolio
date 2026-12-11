@@ -7,18 +7,30 @@ import { githubMiddleware } from './server/github.mjs';
 export default defineConfig(({ mode }) => {
   const site = loadEnv(mode, '.', 'PORTFOLIO_').PORTFOLIO_SITE_URL || profile.siteUrl;
   const socialImage = site ? new URL('/social-card.jpg', site).href : '/social-card.jpg';
-  const title = profile.name + ' — Developer portfolio';
+  const title = `${profile.name} — ${profile.subtitle}`;
   return {
     plugins: [react(), {
       name: 'portfolio',
       configureServer(server) { server.middlewares.use(contactMiddleware); server.middlewares.use(githubMiddleware); },
       configurePreviewServer(server) { server.middlewares.use(contactMiddleware); server.middlewares.use(githubMiddleware); },
       transformIndexHtml() {
-        const properties = { 'og:type': 'website', 'og:title': title, 'og:description': profile.introduction, 'og:image': socialImage, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': profile.name + ' developer portfolio', ...(site ? { 'og:url': site } : {}) };
+        const properties = {
+          'og:type': 'website',
+          'og:title': title,
+          'og:description': profile.introduction,
+          'og:image': socialImage,
+          'og:image:width': '1200',
+          'og:image:height': '630',
+          'og:image:alt': `${profile.name} — ${profile.subtitle}`,
+          ...(site ? { 'og:url': site } : {}),
+        };
         return [
           { tag: 'title', children: title },
           { tag: 'meta', attrs: { name: 'description', content: profile.introduction } },
           { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+          { tag: 'meta', attrs: { name: 'twitter:title', content: title } },
+          { tag: 'meta', attrs: { name: 'twitter:description', content: profile.introduction } },
+          { tag: 'meta', attrs: { name: 'twitter:image', content: socialImage } },
           ...Object.entries(properties).map(([property, content]) => ({ tag: 'meta', attrs: { property, content } })),
           ...(site ? [{ tag: 'link', attrs: { rel: 'canonical', href: site } }] : []),
         ];
