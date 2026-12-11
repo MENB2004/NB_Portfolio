@@ -1,4 +1,4 @@
-export const navigation = ['About', 'Skills', 'Projects', 'Experience', 'Contact'] as const;
+export const navigation = ['About', 'Skills', 'Projects', 'Experience', 'Games', 'Contact'] as const;
 
 export const profile = {
   name: 'Nived B.',

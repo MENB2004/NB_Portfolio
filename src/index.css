@@ -58,6 +58,12 @@ body { margin: 0; background: var(--ink); color: var(--paper); font-family: Kani
 .nav-link::after { content: ''; position: absolute; inset: auto 0 .38rem; height: 2px; background: linear-gradient(90deg, #e798fa, #9872f6); transform: scaleX(0); transform-origin: left; transition: transform .2s ease; }
 .nav-link:is(:hover, :focus-visible, [aria-current])::after { transform: scaleX(1); }
 .nav-link[aria-current] { color: #dbc8ff; }
+.nav-games-shortcut { display: none; }
+@media (min-width: 681px) and (max-width: 950px) {
+  .nav-links { gap: clamp(.6rem, 1.5vw, 1rem); }
+  .nav-right { gap: .6rem; }
+  .nav-palette-btn kbd { display: none; }
+}
 .menu-toggle { display: none; gap: .6rem; }
 
 .hero-section { position: relative; display: grid; grid-template-rows: auto minmax(0,1fr) auto; height: calc(100svh - var(--nav-height) - 1px); min-height: 36rem; background: radial-gradient(ellipse at 51% 68%, #17101e 0%, #0c090f 26%, #080808 59%); }
@@ -375,6 +381,8 @@ body:has(.terminal-dialog[open]), body:has(.palette-dialog[open]) { overflow: hi
 @media (max-width: 680px) {
   .menu-toggle { display: inline-flex; }
   .nav-tool-btn { min-height: 44px; min-width: 44px; }
+  .nav-games-shortcut { display: inline-flex; color: var(--violet); }
+  .nav-terminal-btn { display: none; }
   .nav-palette-btn kbd, .palette-item-hint { display: none; }
   .nav-links { display: none; position: absolute; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); top: 100%; padding: .4rem var(--gutter) 1rem; background: #101012; border-bottom: 1px solid #4b3e53; box-shadow: 0 14px 30px #0007; }
   .nav-links[data-expanded="true"] { display: grid; gap: 0; }

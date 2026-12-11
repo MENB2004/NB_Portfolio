@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { ArrowUpRight, Terminal, X } from 'lucide-react';
 import { experience, profile, projects, skillGroups } from '../data/portfolio';
 
+import { gameIds, games, isGameId, type GameId } from '../arcade/catalog';
+import { readProgress } from '../arcade/progress';
+
 interface OutputLine {
   id: number;
   command?: string;
@@ -13,11 +16,12 @@ interface InteractiveTerminalProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (hash: string) => void;
+  onOpenGames: (id?: GameId) => void;
 }
 
-const QUICK_COMMANDS = ['help', 'about', 'skills', 'projects', 'github', 'contact'] as const;
+const QUICK_COMMANDS = ['help', 'games', 'about', 'skills', 'projects', 'github', 'contact'] as const;
 
-export default function InteractiveTerminal({ open, onClose, onNavigate }: InteractiveTerminalProps) {
+export default function InteractiveTerminal({ open, onClose, onNavigate, onOpenGames }: InteractiveTerminalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -39,11 +43,11 @@ export default function InteractiveTerminal({ open, onClose, onNavigate }: Inter
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
-    if (open && !el.open) {
-      el.showModal();
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else if (!open && el.open) {
-      el.close();
+    if (open && !el.open) el.showModal();
+    if (!open && el.open) el.close();
+    if (open) {
+      const frame = requestAnimationFrame(() => inputRef.current?.focus());
+      return () => cancelAnimationFrame(frame);
     }
   }, [open]);
 
@@ -55,7 +59,7 @@ export default function InteractiveTerminal({ open, onClose, onNavigate }: Inter
 
   function runCommand(raw: string) {
     const trimmed = raw.trim();
-    const cmd = trimmed.toLowerCase();
+    const cmd = trimmed.toLowerCase().replace(/\s+/g, ' ');
     if (!cmd) return;
 
     setHistory(prev => [trimmed, ...prev.slice(0, 29)]);
@@ -67,6 +71,13 @@ export default function InteractiveTerminal({ open, onClose, onNavigate }: Inter
     }
     if (cmd === 'exit' || cmd === 'quit') {
       onClose();
+      return;
+    }
+
+    if (cmd === 'games' || isGameId(cmd)) {
+      const id = nextId.current++;
+      setEntries(prev => [...prev, { id, command: trimmed, lines: [] }]);
+      onOpenGames(cmd === 'games' ? undefined : cmd);
       return;
     }
 
@@ -84,9 +95,37 @@ export default function InteractiveTerminal({ open, onClose, onNavigate }: Inter
           '  github    — GitHub profile (@' + profile.githubUsername + ') & featured repos',
           '  contact   — email, social links & résumé',
           '  resume    — view or download résumé PDF',
+          '  games     — arcade selection and saved rounds',
+          '  ' + gameIds.join(' · ') + ' — launch a game',
+          '  achievements — arcade milestones and personal bests',
+          '  whoami · neofetch — profile and portfolio details',
+          '  coffee · secret — a coffee break and an Easter egg',
+          '  sudo hire nived — get in touch',
           '  clear     — clear terminal output',
           '  exit      — close terminal',
         ];
+        break;
+      case 'achievements':
+        lines = gameIds.map(id => {
+          const best = readProgress(id).best, target = games[id].milestone;
+          return (best >= target ? '★ Earned' : '◇ Locked') + ' · ' + games[id].title + ' · best ' + best + ' / target ' + target;
+        });
+        break;
+      case 'whoami':
+        lines = [profile.name + ' · ' + profile.subtitle];
+        break;
+      case 'neofetch':
+        lines = [profile.name, profile.subtitle, 'Interface  React + TypeScript', 'Projects   ' + projects.length, 'Arcade     ' + gameIds.length + ' games'];
+        break;
+      case 'coffee':
+        lines = ['  ( (', '  |__|)', 'Coffee break. Your arcade round will be here when you return.'];
+        break;
+      case 'secret':
+        lines = ['✦ Secret cartridge found ✦', 'Bonus track: try “memory” for a round of Memory Match.'];
+        break;
+      case 'sudo hire nived':
+        lines = ['Have an opportunity for ' + profile.name + '? Get in touch at ' + profile.email + '.'];
+        action = { label: 'Jump to Contact', href: '#contact' };
         break;
       case 'about':
         lines = [
@@ -177,9 +216,16 @@ export default function InteractiveTerminal({ open, onClose, onNavigate }: Inter
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
+      onKeyDownCapture={event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        onClose();
+      }}
       onClose={onClose}
     >
-      <div className="terminal-window" onClick={() => inputRef.current?.focus()}>
+      <div className="terminal-window">
         <div className="terminal-bar">
           <div className="terminal-title-group">
             <Terminal size={17} aria-hidden="true" />
@@ -196,14 +242,16 @@ export default function InteractiveTerminal({ open, onClose, onNavigate }: Inter
               key={cmd}
               type="button"
               className="terminal-chip"
-              onClick={() => runCommand(cmd)}
+              onClick={() => { runCommand(cmd); inputRef.current?.focus(); }}
             >
               {cmd}
             </button>
           ))}
         </div>
 
-        <div ref={logRef} className="terminal-log" role="log" aria-live="polite">
+        <div ref={logRef} className="terminal-log" role="log" aria-live="polite" onClick={e => {
+          if (!(e.target as HTMLElement).closest('button, a') && !window.getSelection()?.toString()) inputRef.current?.focus();
+        }}>
           {entries.map(entry => (
             <div key={entry.id} className="terminal-entry">
               {entry.command && (

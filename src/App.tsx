@@ -16,9 +16,12 @@ import Navbar from './components/Navbar';
 import InteractiveTerminal from './components/InteractiveTerminal';
 import CommandPalette from './components/CommandPalette';
 import Footer from './components/Footer';
+import ArcadeRoom from './arcade/ArcadeRoom';
+import type { GameId } from './arcade/catalog';
 
 export default function App() {
   const home = ['/', '/index.html'].includes(location.pathname);
+  const [selectedGame, setSelectedGame] = useState<GameId | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -36,6 +39,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setSelectedGame(null);
         setTerminalOpen(false);
         setPaletteOpen(prev => !prev);
       }
@@ -71,10 +75,15 @@ export default function App() {
     <Navbar onOpenTerminal={() => { setPaletteOpen(false); setTerminalOpen(true); }} onOpenPalette={() => { setTerminalOpen(false); setPaletteOpen(true); }} />
     <main id="main" tabIndex={-1}>
       <HeroSection /><MarqueeSection /><AboutSection /><SkillsSection /><ProjectsSection /><GitHubSection />
-      <ExperienceSection /><EducationSection /><SecuritySection /><BeyondSection /><ContactSection />
+      <ExperienceSection /><EducationSection /><SecuritySection /><BeyondSection /><ArcadeRoom selected={selectedGame} onSelect={setSelectedGame} /><ContactSection />
     </main>
     <Footer onOpenTerminal={() => { setPaletteOpen(false); setTerminalOpen(true); }} onOpenPalette={() => { setTerminalOpen(false); setPaletteOpen(true); }} />
-    <InteractiveTerminal open={terminalOpen} onClose={() => setTerminalOpen(false)} onNavigate={navigateTo} />
+    <InteractiveTerminal open={terminalOpen} onClose={() => setTerminalOpen(false)} onNavigate={navigateTo} onOpenGames={id => {
+      setTerminalOpen(false);
+      navigateTo('#games');
+      if (id) setSelectedGame(id);
+      else requestAnimationFrame(() => document.getElementById('games-title')?.focus({ preventScroll: true }));
+    }} />
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNavigate={navigateTo} onOpenTerminal={() => setTerminalOpen(true)} />
     <BackToTop />
   </MotionConfig>;

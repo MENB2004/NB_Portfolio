@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:arcade": "node --experimental-strip-types --test tests/arcade.test.mjs",
     "lint": "oxlint --deny-warnings src server vite.config.ts",
     "build": "tsc && vite build",
     "start": "node server/start.mjs",

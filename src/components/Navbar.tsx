@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Search, Terminal, X } from 'lucide-react';
+import { Gamepad2, Menu, Search, Terminal, X } from 'lucide-react';
 import FadeIn from './FadeIn';
 import { navigation, profile } from '../data/portfolio';
 
@@ -68,7 +68,10 @@ export default function Navbar({ onOpenTerminal, onOpenPalette }: NavbarProps) {
             })}
           </div>
           <div className="nav-tools">
-            <button type="button" className="nav-tool-btn" onClick={() => { setExpanded(false); onOpenTerminal(); }} aria-label="Open interactive terminal">
+            {!expanded && <a href="#games" className="nav-tool-btn nav-games-shortcut" aria-current={active === 'games' ? 'location' : undefined}>
+              <Gamepad2 size={17} aria-hidden="true" /> Games
+            </a>}
+            <button type="button" className="nav-tool-btn nav-terminal-btn" onClick={() => { setExpanded(false); onOpenTerminal(); }} aria-label="Open interactive terminal">
               <Terminal size={16} aria-hidden="true" />
             </button>
             <button type="button" className="nav-tool-btn nav-palette-btn" onClick={() => { setExpanded(false); onOpenPalette(); }} aria-label="Quick navigation palette (Ctrl+K)">

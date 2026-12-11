@@ -54,7 +54,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenTermin
         group: 'Navigate',
         label,
         hint: `#${label.toLowerCase()}`,
-        keywords: `section ${label.toLowerCase()}`,
+        keywords: label === 'Games' ? 'games arcade play' : `section ${label.toLowerCase()}`,
         run: () => { onClose(); onNavigate(`#${label.toLowerCase()}`); },
       })),
       {
