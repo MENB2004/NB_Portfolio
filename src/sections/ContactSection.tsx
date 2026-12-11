@@ -18,7 +18,7 @@ export default function ContactSection() {
   }
   return <section id="contact" aria-labelledby="contact-title" className="contact-section section-space">
     <div className="frame">
-      <FadeIn><h2 id="contact-title" className="contact-heading">Let's build <em>something</em> together.</h2></FadeIn>
+      <FadeIn><h2 id="contact-title" className="contact-heading">Let's build something <em>secure</em> and <em>meaningful</em>.</h2></FadeIn>
       <div className="contact-layout"><div>
         <p className="body-copy">Have an interesting idea, collaboration or opportunity? Let's connect and create something meaningful.</p>
         {profile.email && <div className="email-line"><a href={'mailto:' + profile.email}>{profile.email}</a>

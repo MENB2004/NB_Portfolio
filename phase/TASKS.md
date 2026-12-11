@@ -18,7 +18,7 @@
 | **Phase D** | Implement detailed Project Showcase (README-verified) | **Completed** | Removed after completion |
 | **Phase E** | Add live/cached GitHub integration (`MENB2004`) | **Completed** | Removed after completion |
 | **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | **Completed** | Removed after completion |
-| **Phase G** | Implement Interactive Terminal, `Ctrl+K` Palette & Contact updates | Pending | `phase/PHASE-G.md` |
+| **Phase G** | Implement Interactive Terminal, `Ctrl+K` Palette & Contact updates | **Completed** | Removed after completion |
 | **Phase H** | Responsive testing, performance, SEO, build & deployment readiness | Pending | `phase/PHASE-H.md` |
 
 ---
@@ -81,12 +81,12 @@
 - [x] Build dedicated **`SECURITY MINDED.`** section (`src/sections/SecuritySection.tsx`) showcasing password security research (MVS/PSI/entropy), secure API & application design, authentication/authorization concepts, vulnerability assessment learning, and an interactive dark-themed 4-stage secure development workflow visual
 - [x] Update `Beyond Code` to include technology exploration, gaming, anime, creative experimentation, and learning new technologies
 
-### Phase G — Interactive Features & Contact `[PENDING]`
-- [ ] Implement interactive terminal modal/drawer (`help`, `about`, `skills`, `projects`, `github`, `contact`, plus `clear`/`resume`) accessible via floating trigger / `Ctrl+K` / keyboard shortcut
-- [ ] Implement `Ctrl+K` (`Cmd+K`) quick navigation & command palette (jump to sections, open project details, open terminal, copy email, view/download résumé, open external links)
-- [ ] Update Contact section heading to `LET'S BUILD SOMETHING SECURE AND MEANINGFUL.`
-- [ ] Verify copy email, GitHub/LinkedIn/Instagram links, real PDF résumé view/download (`/resume/Nived_B_Resume.pdf`), contact form validation, and success/error states
-- [ ] Include consistent footer / branding metadata
+### Phase G — Interactive Features & Contact `[COMPLETED]`
+- [x] Implement interactive terminal modal (`src/components/InteractiveTerminal.tsx`) supporting `help`, `about`, `skills`, `projects`, `github`, `contact`, `resume`, `clear`, `exit`, quick-command buttons, and `ArrowUp`/`ArrowDown` history
+- [x] Implement `Ctrl+K` (`Cmd+K`) quick navigation & command palette (`src/components/CommandPalette.tsx`) with search, keyboard navigation, section jumps, project shortcuts, terminal trigger, email copy, and résumé links
+- [x] Update Contact section heading to `LET'S BUILD SOMETHING SECURE AND MEANINGFUL.` and align email validation in `ContactForm.tsx` with `server/contact.mjs`
+- [x] Verify copy email, GitHub/LinkedIn/Instagram links, résumé download (`/resume/Nived_B_Resume.pdf`), and Navbar triggers
+- [x] Add consistent minimal footer (`src/components/Footer.tsx`) with branding, tagline, section links, social links, and Terminal / Quick Nav triggers
 
 ### Phase H — Responsiveness, Performance, SEO & Final Verification `[PENDING]`
 - [ ] Audit responsive layouts across Desktop, Laptop, Tablet, and Mobile (zero horizontal overflow, typography scaling, avatar spacing, touch targets, keyboard accessibility, reduced-motion support)

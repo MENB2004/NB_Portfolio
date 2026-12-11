@@ -12,8 +12,8 @@ export default function ContactForm() {
     const form = event.currentTarget;
     const fields = new FormData(form);
     const payload = Object.fromEntries(['name', 'email', 'message'].map(key => [key, String(fields.get(key) ?? '').trim()]));
-    if (payload.name.length < 2 || payload.message.length < 10) {
-      setError('Enter your name and a message of at least 10 characters.'); setState('error'); return;
+    if (payload.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email) || payload.message.length < 10) {
+      setError('Enter your name, a valid email address, and a message of at least 10 characters.'); setState('error'); return;
     }
     busy.current = true;
     setState('sending');

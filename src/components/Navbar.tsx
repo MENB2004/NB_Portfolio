@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Search, Terminal, X } from 'lucide-react';
 import FadeIn from './FadeIn';
 import { navigation, profile } from '../data/portfolio';
 
-export default function Navbar() {
+interface NavbarProps {
+  onOpenTerminal: () => void;
+  onOpenPalette: () => void;
+}
+
+export default function Navbar({ onOpenTerminal, onOpenPalette }: NavbarProps) {
   const [active, setActive] = useState('');
   const [expanded, setExpanded] = useState(false);
   const header = useRef<HTMLElement>(null);
@@ -55,14 +60,25 @@ export default function Navbar() {
     <FadeIn y={-12} duration={0.42}>
       <nav aria-label="Primary" className="nav-inner frame">
         <a href="#home" className="monogram" aria-label={profile.name + ' home'} onClick={() => setExpanded(false)}>{profile.initials}<span>.</span></a>
-        <button type="button" ref={toggle} className="menu-toggle" aria-expanded={expanded} aria-controls="primary-links" onClick={() => setExpanded(!expanded)}>
-          Menu {expanded ? <X size={20} /> : <Menu size={20} />}
-        </button>
-        <div id="primary-links" className="nav-links" data-expanded={expanded}>
-          {navigation.map(label => {
-            const id = label.toLowerCase();
-            return <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined} className="nav-link" onClick={() => { setActive(id); setExpanded(false); }}>{label}</a>;
-          })}
+        <div className="nav-right">
+          <div id="primary-links" className="nav-links" data-expanded={expanded}>
+            {navigation.map(label => {
+              const id = label.toLowerCase();
+              return <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined} className="nav-link" onClick={() => { setActive(id); setExpanded(false); }}>{label}</a>;
+            })}
+          </div>
+          <div className="nav-tools">
+            <button type="button" className="nav-tool-btn" onClick={() => { setExpanded(false); onOpenTerminal(); }} aria-label="Open interactive terminal">
+              <Terminal size={16} aria-hidden="true" />
+            </button>
+            <button type="button" className="nav-tool-btn nav-palette-btn" onClick={() => { setExpanded(false); onOpenPalette(); }} aria-label="Quick navigation palette (Ctrl+K)">
+              <Search size={15} aria-hidden="true" />
+              <kbd>Ctrl K</kbd>
+            </button>
+          </div>
+          <button type="button" ref={toggle} className="menu-toggle" aria-expanded={expanded} aria-controls="primary-links" onClick={() => setExpanded(!expanded)}>
+            Menu {expanded ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </nav>
     </FadeIn>
