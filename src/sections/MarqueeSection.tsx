@@ -1,7 +1,7 @@
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { skillGroups } from '../data/portfolio';
-const technologies = skillGroups.map(group => group.skills[0].name);
+const technologies = skillGroups.flatMap(group => group.skills.slice(0, 2).map(s => s.name));
 
 export default function MarqueeSection() {
   const ref = useRef<HTMLDivElement>(null);

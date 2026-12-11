@@ -2,7 +2,7 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, type
 import FadeIn from '../components/FadeIn';
 import AnimatedText from '../components/AnimatedText';
 import ContactButton from '../components/ContactButton';
-import { profile } from '../data/portfolio';
+import { aboutPillars, profile } from '../data/portfolio';
 
 const decorations = ['moon', 'sculpture', 'brick', 'cluster'];
 function Decoration({ name, mx, my }: { name: string; mx: MotionValue<number>; my: MotionValue<number> }) {
@@ -27,6 +27,17 @@ export default function AboutSection() {
     <div className="about-content frame">
       <FadeIn><h2 id="about-title" className="display-heading hero-heading">About me</h2></FadeIn>
       <div className="about-text">{profile.about.map(text => <AnimatedText key={text} text={text} />)}</div>
+      <div className="about-pillars" aria-label="Core focus areas">
+        {aboutPillars.map((pillar, i) => (
+          <FadeIn key={pillar.label} delay={i * 0.05} y={14}>
+            <article className="about-pillar">
+              <p className="small-label">{pillar.label}</p>
+              <h3>{pillar.title}</h3>
+              <p>{pillar.description}</p>
+            </article>
+          </FadeIn>
+        ))}
+      </div>
       <ContactButton />
     </div>
   </section>;

@@ -10,10 +10,10 @@ export const profile = {
   introduction:
     "I'm Nived, a technology enthusiast and developer passionate about software engineering, cybersecurity and intelligent digital solutions. I enjoy building practical applications, exploring security concepts and experimenting with emerging technologies.",
   about: [
-    "Hello! I'm Nived, a technology enthusiast and developer interested in building meaningful digital solutions.",
-    'I enjoy exploring software development, cybersecurity, artificial intelligence and emerging technologies.',
-    'From developing full-stack applications to experimenting with computer vision, machine learning and engineering technologies, I enjoy turning ideas into functional solutions.',
-    'I believe in continuous learning, practical experimentation and building technology that makes a difference.',
+    "Hello! I'm Nived, a technology enthusiast interested in building meaningful digital solutions.",
+    'My interests span software development, cybersecurity, artificial intelligence and emerging technologies.',
+    'I enjoy working across the development lifecycle, from designing application interfaces and developing backend systems to exploring security, automation and intelligent solutions.',
+    'I believe in learning by building, experimenting with new technologies and solving real-world problems.',
   ],
   email: 'nb2004416@gmail.com',
   github: 'https://github.com/MENB2004',
@@ -24,26 +24,86 @@ export const profile = {
   siteUrl: '',
 };
 
+export const aboutPillars = [
+  {
+    label: 'Personal introduction',
+    title: 'Builder & Technologist',
+    description: 'M.Tech Cybersecurity candidate and computer science graduate crafting practical software systems.',
+  },
+  {
+    label: 'Technical interests',
+    title: 'Security, Software & AI',
+    description: 'Full-stack web development, password security research, computer vision, and emerging tech.',
+  },
+  {
+    label: 'Development philosophy',
+    title: 'End-to-End Engineering',
+    description: 'Designing accessible UIs, resilient APIs, and security-conscious behavior across the stack.',
+  },
+  {
+    label: 'Current focus',
+    title: 'Learning by Building',
+    description: 'Shipping real-world applications, researching password predictability, and sharpening security depth.',
+  },
+];
+
 export interface Skill {
   name: string;
   proficiency?: string;
 }
 
-interface SkillGroup {
+export interface SkillGroup {
+  id: string;
   name: string;
+  summary: string;
   skills: Skill[];
 }
 
-// Add a proficiency to any individual item when a label is useful.
+// Add a `proficiency` value to any individual skill when you want to display an indicator.
 const inventory = (...names: string[]): Skill[] => names.map(name => ({ name }));
 export const skillGroups: SkillGroup[] = [
-  { name: 'Programming', skills: inventory('Python', 'Java', 'C', 'JavaScript', 'TypeScript') },
-  { name: 'Frontend Development', skills: inventory('React', 'Next.js', 'HTML', 'CSS', 'Tailwind CSS') },
-  { name: 'Backend Development', skills: inventory('FastAPI', 'Node.js', 'REST APIs', 'SQLAlchemy') },
-  { name: 'Database & Infrastructure', skills: inventory('PostgreSQL', 'PostGIS', 'Docker', 'Git', 'GitHub') },
-  { name: 'AI & Machine Learning', skills: inventory('Computer Vision', 'CNN / LSTM', 'Deep Learning', 'Machine Learning', 'Photogrammetry') },
-  { name: 'Cybersecurity', skills: inventory('Password Security', 'Entropy Analysis', 'Vulnerability Assessment', 'Security Concepts') },
-  { name: 'Engineering & Visualization', skills: inventory('AutoCAD', 'BIM', 'Reality Capture', 'COLMAP') },
+  {
+    id: 'programming',
+    name: 'Programming',
+    summary: 'Core languages for algorithms, systems, and full-stack logic.',
+    skills: inventory('Python', 'Java', 'C', 'JavaScript', 'TypeScript'),
+  },
+  {
+    id: 'software-development',
+    name: 'Software Development',
+    summary: 'Frontend interfaces, backend services, and RESTful API design.',
+    skills: inventory('React', 'Next.js', 'HTML', 'CSS', 'Tailwind CSS', 'FastAPI', 'Node.js', 'REST APIs'),
+  },
+  {
+    id: 'cybersecurity',
+    name: 'Cybersecurity',
+    summary: 'Password security research, entropy analysis, and security fundamentals.',
+    skills: inventory(
+      'Password Security',
+      'Entropy Analysis',
+      'Mutation Vulnerability Assessment',
+      'Security Concepts',
+      'Vulnerability Assessment',
+    ),
+  },
+  {
+    id: 'database-tools',
+    name: 'Database & Tools',
+    summary: 'Relational & spatial storage, ORM tooling, containers, and version control.',
+    skills: inventory('PostgreSQL', 'PostGIS', 'SQLAlchemy', 'Docker', 'Git', 'GitHub'),
+  },
+  {
+    id: 'ai-ml',
+    name: 'AI & Machine Learning',
+    summary: 'Computer vision, sequence modeling, and 3D spatial reconstruction.',
+    skills: inventory('Computer Vision', 'CNN / LSTM', 'Deep Learning', 'Machine Learning', 'Photogrammetry'),
+  },
+  {
+    id: 'engineering-tech',
+    name: 'Engineering Technology',
+    summary: '3D reality capture, architectural modelling, and visualization.',
+    skills: inventory('AutoCAD', 'BIM', 'COLMAP', 'Reality Capture'),
+  },
 ];
 
 export interface Project {

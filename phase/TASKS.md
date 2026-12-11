@@ -14,7 +14,7 @@
 |---|---|---|---|
 | **Phase A** | Inspect existing project & prepare backup | **Completed** | Removed after completion |
 | **Phase B** | Fix image/asset checks, navigation & hero upgrade | **Completed** | Removed after completion |
-| **Phase C** | Update About & Skills sections | Pending | `phase/PHASE-C.md` |
+| **Phase C** | Update About & Skills sections | **Completed** | Removed after completion |
 | **Phase D** | Implement detailed Project Showcase (README-verified) | Pending | `phase/PHASE-D.md` |
 | **Phase E** | Add live/cached GitHub integration (`MENB2004`) | Pending | `phase/PHASE-E.md` |
 | **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | Pending | `phase/PHASE-F.md` |
@@ -44,17 +44,17 @@
   - Secondary CTA: `EXPLORE MY WORK` (plus `View résumé`)
 - [x] Preserve 3D WebGL avatar (`LivingPortrait`), floating animation, heading-to-avatar spacing, scroll indicator, `#080808` background, and mobile responsiveness
 
-### Phase C — About & Skills `[PENDING]`
-- [ ] Update `src/data/portfolio.ts` and `src/sections/AboutSection.tsx` with Section 5 personal intro, technical interests, development philosophy, current focus, and Contact CTA (no fabricated experience)
-- [ ] Reorganize `skillGroups` in `src/data/portfolio.ts` into the 6 required categories:
+### Phase C — About & Skills `[COMPLETED]`
+- [x] Update `src/data/portfolio.ts` and `src/sections/AboutSection.tsx` with Section 5 personal intro, technical interests, development philosophy, current focus, and Contact CTA (no fabricated experience)
+- [x] Reorganize `skillGroups` in `src/data/portfolio.ts` into the 6 required categories:
   1. `PROGRAMMING` (`Python`, `Java`, `C`, `JavaScript`, `TypeScript`)
   2. `SOFTWARE DEVELOPMENT` (`React`, `Next.js`, `HTML`, `CSS`, `Tailwind CSS`, `FastAPI`, `Node.js`, `REST APIs`)
   3. `CYBERSECURITY` (`Password Security`, `Entropy Analysis`, `Mutation Vulnerability Assessment`, `Security Concepts`, `Vulnerability Assessment`)
   4. `DATABASE & TOOLS` (`PostgreSQL`, `PostGIS`, `SQLAlchemy`, `Docker`, `Git`, `GitHub`)
   5. `AI & MACHINE LEARNING` (`Computer Vision`, `CNN / LSTM`, `Deep Learning`, `Machine Learning`, `Photogrammetry`)
   6. `ENGINEERING TECHNOLOGY` (`AutoCAD`, `BIM`, `COLMAP`, `Reality Capture`)
-- [ ] Upgrade `src/sections/SkillsSection.tsx` with interactive technology cards/groups, icons, subtle hover animations, and configurable optional proficiency indicators (without inventing ratings)
-- [ ] Update `MarqueeSection.tsx` if needed to reflect the reorganized categories cleanly
+- [x] Upgrade `src/sections/SkillsSection.tsx` with interactive technology cards/groups, icons, subtle hover animations, category filter controls, and configurable optional proficiency indicators (without inventing ratings)
+- [x] Update `MarqueeSection.tsx` to surface technologies across all 6 categories cleanly
 
 ### Phase D — Project Showcase `[PENDING]`
 - [ ] Extend `Project` data schema (`problemStatement`, `solution`, `contribution`, `technologies`, `screenshots`, `repository`, `demo`, `status`) in `src/data/portfolio.ts`
