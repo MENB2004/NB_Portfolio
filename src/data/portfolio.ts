@@ -19,7 +19,7 @@ export const profile = {
   github: 'https://github.com/MENB2004',
   githubUsername: 'MENB2004',
   githubEndpoint: '/api/github',
-  featuredRepos: ['Naam', 'Password_mutation', 'Vaakyasign', 'Smart-Resume-AI', 'Malayalam_Q-A-', 'PitchPulse_AI'],
+  featuredRepos: ['Vishadam_Web', 'Vaakyasign', 'Password_mutation', 'SchoolBus-Management-System', 'Naam', 'Smart-Resume-AI'],
   linkedin: 'https://www.linkedin.com/in/nived-b-9bb47b27b',
   instagram: 'https://www.instagram.com/__mr__nb__2k4__',
   resumePdf: '/resume/Nived_B_Resume.pdf',
@@ -112,8 +112,10 @@ export const skillGroups: SkillGroup[] = [
 export interface Project {
   id: string;
   name: string;
+  displayTitle?: string;
+  context?: string;
   category: string;
-  filterGroup: 'full-stack' | 'cybersecurity' | 'ai-3d';
+  filterGroup: 'web' | 'cybersecurity' | 'ai-mobile';
   description: string;
   problemStatement: string;
   solution: string;
@@ -128,39 +130,34 @@ export interface Project {
 
 export const projects: Project[] = [
   {
-    id: 'naam',
-    name: 'NAAM',
-    category: 'Community technology / Environmental monitoring',
-    filterGroup: 'full-stack',
+    id: 'brnweb',
+    name: 'BRNWEB',
+    displayTitle: 'BURN — കത്തൽ',
+    context: 'Built for JustBuild',
+    category: 'Creative web / Bilingual interactive platform',
+    filterGroup: 'web',
     description:
-      'A Malayalam-first, location-aware community platform connecting local residents with Kerala authorities to report waste and water pollution.',
+      'A fun, satirical bilingual (English & Malayalam) web experience built for JustBuild that classifies mood input to generate custom roasts, voice-overs, and shareable Victim Cards with crisis safety filtering.',
     problemStatement:
-      'Local waste management and water pollution issues often lack structured, geotagged reporting workflows between residents and local self-government departments.',
+      'Satirical humor applications need to handle mixed English and Malayalam text fluidly while preventing harmful or insensitive responses to genuine crisis input.',
     solution:
-      'Built a bilingual Malayalam and English reporting platform routing geotagged citizen reports across community, authority, field-officer, and admin portals using FastAPI and PostgreSQL/PostGIS.',
+      'Built a React and TypeScript web platform featuring language/keyword detection across 11 mood buckets, a crisis-first safety filter routing sensitive prompts to helpline resources, canvas-rendered PNG share cards, Web Speech/TTS voice playback, and Supabase Edge Functions.',
     contribution:
-      'Worked on the full-stack architecture spanning the bilingual React/Tailwind citizen interface, FastAPI backend services, and PostGIS spatial data layer.',
-    status: 'Public demo',
-    stack: ['React', 'TypeScript', 'FastAPI', 'PostgreSQL', 'PostGIS'],
+      'Designed and implemented the interactive React frontend, bilingual bucket-classification engine, safety guardrails, Victim Card canvas generator, and Supabase backend workflows for JustBuild.',
+    status: 'Live on Vercel',
+    stack: ['React', 'TypeScript', 'Vite', 'Supabase'],
     details: [
-      'Residents submit reports with location coordinates and photographic evidence through the Malayalam-first interface.',
-      'Dedicated portals for citizens (/community), LSGD & department authorities (/authority), and field officers (/officer) track issues from reporting through resolution.',
+      'Runs crisis keyword screening before any roast generation so self-harm or distress messages receive support and Indian helpline numbers instead of satire.',
+      'Includes shareable /roast/:id links with Open Graph previews, live community feed, leaderboard, roast battle mode, and Google voice-over playback for English and Malayalam.',
     ],
-    image: {
-      src: '/projects/naam.webp',
-      width: 1440,
-      height: 940,
-      alt: 'The Malayalam landing page and environmental dashboard preview in NAAM',
-      caption: 'Public reporting portal',
-    },
-    repository: 'https://github.com/MENB2004/Naam',
-    demo: 'https://naam-duk.vercel.app',
+    repository: 'https://github.com/MENB2004/Vishadam_Web',
+    demo: 'https://brnweb.vercel.app/',
   },
   {
     id: 'vaakyasign',
     name: 'VaakyaSign',
     category: 'AI / Accessibility',
-    filterGroup: 'ai-3d',
+    filterGroup: 'ai-mobile',
     description:
       'A bidirectional Malayalam Sign Language translation and visualization platform exploring video-to-text recognition and a 3D signing avatar.',
     problemStatement:
@@ -206,51 +203,54 @@ export const projects: Project[] = [
     repository: 'https://github.com/MENB2004/Password_mutation',
   },
   {
-    id: 'realitybim',
-    name: 'RealityBIM',
-    category: 'Engineering technology / 3D reconstruction',
-    filterGroup: 'ai-3d',
+    id: 'bus-management',
+    name: 'Bus Management System',
+    category: 'Mobile & web platform / School transport',
+    filterGroup: 'ai-mobile',
     description:
-      'A Scan-to-BIM study exploring how smartphone photographs can support 3D point-cloud reconstruction and building information modelling.',
+      'A multi-role school transport management application built with React Native, Expo Router, and Supabase across dedicated Admin, Driver, and Parent workflows.',
     problemStatement:
-      'Capturing as-built geometry for building models often depends on specialized laser scanners that limit accessible, lightweight field workflows.',
+      'Coordinating school bus fleets, route assignments, daily student attendance, and parent fee tracking across administrators, drivers, and families requires reliable role-scoped access.',
     solution:
-      'Explored a photogrammetry pipeline reconstructing camera positions and point clouds from overlapping smartphone photos in COLMAP as spatial references for AutoCAD and BIM.',
+      'Built a cross-platform Expo Router application with role-based route protection, Supabase database schemas and onboarding edge functions, driver attendance logging, parent portals, analytics charts, PDF reports, and EAS build profiles.',
     contribution:
-      'Investigated the smartphone-to-COLMAP reconstruction pipeline and built the pavilion reference viewer contrasting point-cloud geometry with solid-model views.',
-    status: 'Prototype',
-    stack: ['COLMAP', 'Photogrammetry', 'AutoCAD', 'BIM'],
+      'Implemented the Expo Router multi-role navigation and RouteGuard access controls, Admin/Driver/Parent dashboards, Supabase SQL schema migrations, PDF report utilities, and EAS deployment configuration.',
+    status: 'Verified repository',
+    stack: ['React Native', 'Expo', 'TypeScript', 'Supabase', 'EAS'],
     details: [
-      'Starts with overlapping smartphone captures to recover camera poses and dense/sparse point clouds before referencing geometry inside modelling tools.',
-      'The reference viewer demonstrates how captured point-cloud structures transition into structured solid building models.',
+      'Separates protected route groups for (admin), (driver), (parent), and (auth) with forced first-login password updates and school registration workflows.',
+      'Supports bus, driver, route, student, and parent management, analytics charts, audit logs, notification panels, and printable PDF reports.',
     ],
-    image: {
-      src: '/projects/realitybim.webp',
-      width: 1440,
-      height: 900,
-      alt: 'RealityBIM workspace sign-in screen showing the pavilion point-cloud reference viewer',
-      caption: 'Pavilion reference viewer',
-    },
+    repository: 'https://github.com/MENB2004/SchoolBus-Management-System',
   },
   {
-    id: 'aquaguard',
-    name: 'AquaGuard',
-    category: 'Environmental technology / Community',
-    filterGroup: 'full-stack',
+    id: 'naam',
+    name: 'NAAM',
+    category: 'Community technology / Environmental monitoring',
+    filterGroup: 'web',
     description:
-      'A community-oriented environmental initiative focused on polluted water affecting local families and practical pathways to clean water access.',
+      'A Malayalam-first, location-aware community platform connecting local residents with Kerala authorities to report waste and water pollution.',
     problemStatement:
-      'Local households impacted by contaminated neighborhood water sources face health and daily living challenges without clear community-focused action framing.',
+      'Local waste management and water pollution issues often lack structured, geotagged reporting workflows between residents and local self-government departments.',
     solution:
-      'Scoped a community-centered initiative documenting local water pollution impacts and practical access priorities grounded directly in affected families’ needs.',
+      'Built a bilingual Malayalam and English reporting platform routing geotagged citizen reports across community, authority, field-officer, and admin portals using FastAPI and PostgreSQL/PostGIS.',
     contribution:
-      'Led problem scoping, local water-contamination impact analysis, and community initiative framing without overclaiming hardware or sensor deployment.',
-    status: 'Community initiative',
-    stack: [],
+      'Worked on the full-stack architecture spanning the bilingual React/Tailwind citizen interface, FastAPI backend services, and PostGIS spatial data layer.',
+    status: 'Public demo',
+    stack: ['React', 'TypeScript', 'FastAPI', 'PostgreSQL', 'PostGIS'],
     details: [
-      'Focuses on people affected by local water contamination and the practical challenge of securing safe, clean water access.',
-      'Kept strictly aligned with the real community initiative scope.',
+      'Residents submit reports with location coordinates and photographic evidence through the Malayalam-first interface.',
+      'Dedicated portals for citizens (/community), LSGD & department authorities (/authority), and field officers (/officer) track issues from reporting through resolution.',
     ],
+    image: {
+      src: '/projects/naam.webp',
+      width: 1440,
+      height: 940,
+      alt: 'The Malayalam landing page and environmental dashboard preview in NAAM',
+      caption: 'Public reporting portal',
+    },
+    repository: 'https://github.com/MENB2004/Naam',
+    demo: 'https://naam-duk.vercel.app',
   },
 ];
 

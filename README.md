@@ -19,7 +19,7 @@ npm run build
 
 Edit `src/data/portfolio.ts` to update the profile, project descriptions and status, repositories, demos, individual skills, experience, education and contact information. Skills accept an optional `proficiency` string. Education entries have `qualification`, `institution`, `course` and `graduationYear` fields. Set `startYear` to display a range and `expectedGraduation` for a degree in progress. Provide a real local PDF under `public/` and set `resumePdf` to its public path to display the download link.
 
-Project media live in `public/projects/`. NAAM uses its public Malayalam landing page, Password Mutation Analyzer uses its published entropy/PSI figure, and RealityBIM uses its reference-viewer screenshot. The other project cards use illustrations. Image-load failures also display an illustration.
+Project media live in `public/projects/`. NAAM uses its public Malayalam landing page and Password Mutation Analyzer uses its published entropy/PSI benchmark figure. The other project cards use custom project-specific illustrations. Image-load failures also display an illustration.
 
 The locally hosted Kanit fonts include their SIL Open Font License. The original floating decorations are in `public/decor/`. The portrait and optional expressions use `public/portrait/`.
 

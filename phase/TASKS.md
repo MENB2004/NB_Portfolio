@@ -58,13 +58,8 @@
 
 ### Phase D — Project Showcase `[COMPLETED]`
 - [x] Extend `Project` data schema (`filterGroup`, `problemStatement`, `solution`, `contribution`, `stack`, `image`, `repository`, `demo`, `status`) in `src/data/portfolio.ts`
-- [x] Verify and refine all 5 candidate projects against READMEs and actual scope:
-  - `01 — NAAM` (verified from `MENB2004/Naam`: Kerala LSGD environmental reporting, Malayalam & English i18n, 4 portals, React/TypeScript/FastAPI/PostgreSQL/PostGIS, live demo `https://naam-duk.vercel.app`)
-  - `02 — VAAKYASIGN` (verified from `MENB2004/Vaakyasign`: `msl-app/` + `backend/`, Avatar Viewer & Video-to-Text translation)
-  - `03 — PASSWORD MUTATION ANALYZER` (verified from `MENB2004/Password_mutation`: MVS, Laplace-smoothed empirical probability, Password Security Index `PSI`, Dropbox `zxcvbn` comparison, Python & Streamlit)
-  - `04 — REALITYBIM` (Scan-to-BIM, smartphone photogrammetry, COLMAP, AutoCAD, BIM — repository omitted since no public repo exists)
-  - `05 — AQUAGUARD` (Community water pollution initiative — accurately scoped, no IoT claims, no fabricated repository URL)
-- [x] Upgrade `src/sections/ProjectsSection.tsx` & modal dialog with domain filters, card problem/contribution summaries, structured modal blocks (`Problem Statement`, `Solution`, `My Contribution`, `Implementation Notes`), and enhanced architecture diagram cards for `VaakyaSign` & `AquaGuard`
+- [x] Verify and refine flagship projects against GitHub repositories and READMEs (`BRNWEB — BURN`, `VaakyaSign`, `Password Mutation Analyzer`, `Bus Management System`, `NAAM`)
+- [x] Upgrade `src/sections/ProjectsSection.tsx` & modal dialog with domain filters, card problem/contribution summaries, structured modal blocks (`Problem Statement`, `Solution`, `My Contribution`, `Implementation Notes`), and project-specific visual cards
 
 ### Phase E — GitHub Integration `[COMPLETED]`
 - [x] Implement server-side cached GitHub API endpoint (`/api/github` in `server/github.mjs`) wired into both `vite.config.ts` (dev/preview) and `server/start.mjs` (production), with response caching, deduplicated inflight requests, and rate-limit/offline error handling

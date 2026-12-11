@@ -144,7 +144,7 @@ export default function InteractiveTerminal({ open, onClose, onNavigate, onOpenG
       case 'projects':
         lines = projects.map(
           (p, i) =>
-            `${String(i + 1).padStart(2, '0')}. ${p.name} [${p.status}] — ${p.stack.length ? p.stack.join(', ') : p.category}`,
+            `${String(i + 1).padStart(2, '0')}. ${p.displayTitle ? `${p.name} (${p.displayTitle})` : p.name} [${p.status}] — ${p.stack.length ? p.stack.join(', ') : p.category}`,
         );
         action = { label: 'Jump to Projects', href: '#projects' };
         break;

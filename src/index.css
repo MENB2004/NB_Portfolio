@@ -145,6 +145,7 @@ body { margin: 0; background: var(--ink); color: var(--paper); font-family: Kani
 .project-meta { display: flex; align-items: center; gap: 1rem; color: #b5a9c2; font-size: .73rem; }
 .project-number { font-size: clamp(1.5rem,2.8vw,2.8rem); letter-spacing: -.06em; line-height: 1; color: var(--violet); font-weight: 700; }
 .project-card h3, .project-dialog h2 { font-size: clamp(2rem,4vw,4.7rem); font-weight: 700; letter-spacing: -.055em; line-height: 1.02; margin: 1.1rem 0 .9rem; }
+.project-context-tag { margin-top: .85rem; margin-bottom: -.65rem; font-size: .74rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--violet); }
 .project-brief { margin-top: .95rem; padding: .85rem 1rem; border-radius: .95rem; border: 1px solid #2e2a35; background: #151219; display: grid; gap: .45rem; font-size: .88rem; line-height: 1.5; color: #b6b1be; }
 .project-brief strong { color: #e5dff0; font-weight: 600; }
 .tags { margin-top: 1rem; }
@@ -155,28 +156,35 @@ body { margin: 0; background: var(--ink); color: var(--paper); font-family: Kani
 .detail-link { min-height: 2.75rem; border-radius: 99px; padding: .5rem 1rem; border: 1px solid #7c7485; font-size: .9rem; }
 .detail-link:hover { background: #302637; }
 .project-links .inline-link { font-size: .86rem; }
-.project-preview, .dialog-visual { position: relative; isolation: isolate; min-width: 0; width: 100%; min-height: 13rem; border-radius: 1.25rem; overflow: hidden; background: #201c25; display: grid; place-items: center; padding: clamp(.9rem, 2.2vw, 2.5rem); }
+.project-preview, .dialog-visual { position: relative; isolation: isolate; min-width: 0; width: 100%; min-height: 21rem; border-radius: 1.25rem; overflow: hidden; background: #201c25; display: grid; place-items: center; padding: clamp(.9rem, 2.2vw, 2.5rem); }
 .project-preview { transition: filter .25s; }
 .project-preview:hover { filter: brightness(1.08); }
 .project-naam .project-preview, .dialog-visual.project-naam { background: linear-gradient(145deg,#325b55,#143b3a); }
-.project-realitybim .project-preview, .dialog-visual.project-realitybim { background: linear-gradient(145deg,#704b35,#302922); }
 .project-password .project-preview, .dialog-visual.project-password { background: linear-gradient(145deg,#343465,#222237); }
 .project-image { width: 100%; max-height: 23rem; height: auto; object-fit: contain; border-radius: .4rem; opacity: 0.92; transition: opacity .25s ease; }
 .project-image.is-loaded { opacity: 1; }
 .preview-arrow { position: absolute; right: .8rem; bottom: .8rem; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; color: white; background: #17121cd9; border: 1px solid #ffffff48; }
-.project-vaakyasign .project-preview, .project-aquaguard .project-preview, .dialog-visual:has(.concept-art) { padding: 0; }
-.concept-art { position: relative; isolation: isolate; width: 100%; height: 100%; min-height: 15rem; padding: 1.4rem; display: grid; place-items: center; overflow: hidden; color: #e2caff; background: radial-gradient(ellipse at 55% 52%,#785399,#342147 65%,#1e182a); }
-.concept-center { display: grid; justify-items: center; gap: 1rem; text-align: center; }
-.concept-center > svg { stroke-width: 1.25; filter: drop-shadow(0 0 16px #c889ff70); }
-.concept-flow { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.project-brnweb .project-preview, .project-vaakyasign .project-preview, .project-bus-management .project-preview, .dialog-visual:has(.concept-art) { padding: 0; }
+.concept-art { position: relative; isolation: isolate; width: 100%; height: 100%; min-height: 15rem; padding: 1.5rem; display: grid; place-items: center; overflow: hidden; color: #e2caff; background: radial-gradient(ellipse at 55% 52%,#785399,#342147 65%,#1e182a); }
+.concept-center { display: grid; justify-items: center; gap: .75rem; text-align: center; }
+.concept-center > svg { stroke-width: 1.3; filter: drop-shadow(0 0 16px #c889ff70); }
+.concept-title { font-size: clamp(1.35rem, 2.4vw, 2.15rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: white; }
+.concept-sub { font-size: .74rem; letter-spacing: .09em; text-transform: uppercase; color: #e2d4f5; }
+.concept-flow { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: .2rem; }
 .concept-flow span { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; padding: .24rem .62rem; border-radius: 99px; border: 1px solid #ffffff2f; background: #0c091175; color: #f2ebff; }
 .art-rings { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; }
 .art-rings i { border: 1px solid #e7c8ff55; border-radius: 50%; position: absolute; width: 82%; aspect-ratio: 1; transform: rotateX(54deg) rotateZ(-19deg); }
 .art-rings i:nth-child(2) { width: 62%; } .art-rings i:nth-child(3) { width: 104%; }
-.art-aquaguard { color: #b7f7ee; background: radial-gradient(ellipse at 50% 50%,#286b71,#123840 65%,#132a32); }
-.art-aquaguard .concept-center > svg { filter: drop-shadow(0 0 18px #77e3cf70); }
-.art-aquaguard .concept-flow span { color: #dcfdf8; border-color: #96eee740; }
-.art-aquaguard .art-rings i { border-color: #96eee756; transform: rotateX(57deg); }
+.art-brnweb { color: #ffcdc4; background: radial-gradient(ellipse at 50% 48%, #7a211a 0%, #3a142e 55%, #0d090e 100%); }
+.art-brnweb .concept-center > svg { color: #ff6954; filter: drop-shadow(0 0 18px #e74c3c88); }
+.art-brnweb .concept-sub { color: #f7b8b0; }
+.art-brnweb .concept-flow span { border-color: #ff8f7d40; color: #ffe9e6; }
+.art-brnweb .art-rings i { border-color: #e74c3c45; transform: rotateX(58deg) rotateZ(12deg); }
+.art-bus-management { color: #ffe5a3; background: radial-gradient(ellipse at 50% 48%, #4d3507 0%, #16162a 58%, #080812 100%); }
+.art-bus-management .concept-center > svg { color: #ffb800; filter: drop-shadow(0 0 18px #ffb80066); }
+.art-bus-management .concept-sub { color: #ffd97d; }
+.art-bus-management .concept-flow span { border-color: #ffb80045; color: #fff4d6; }
+.art-bus-management .art-rings i { border-color: #ffb80042; transform: rotateX(57deg); }
 dialog[open] { display: block; }
 body:has(.project-dialog[open]) { overflow: hidden; }
 .project-dialog { width: min(46rem,calc(100% - 2rem)); max-height: 87svh; margin: auto; padding: 0; color: var(--paper); background: #171419; border: 1px solid #655a6b; border-radius: 1.5rem; overscroll-behavior: contain; }

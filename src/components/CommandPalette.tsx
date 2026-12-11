@@ -94,9 +94,9 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenTermin
     const projectItems: PaletteItem[] = projects.map(project => ({
       id: `proj-${project.id}`,
       group: 'Projects',
-      label: project.name,
+      label: project.displayTitle ? `${project.name} — ${project.displayTitle}` : project.name,
       hint: project.category,
-      keywords: `${project.name} ${project.category} ${project.stack.join(' ')}`,
+      keywords: `${project.name} ${project.displayTitle ?? ''} ${project.context ?? ''} ${project.category} ${project.stack.join(' ')}`,
       run: () => {
         onClose();
         onNavigate('#projects');

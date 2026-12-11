@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react';
-import { ArrowUpRight, Github, Hand, Waves, X } from 'lucide-react';
+import { ArrowUpRight, Bus, Flame, Github, Hand, X } from 'lucide-react';
 import FadeIn from '../components/FadeIn';
 import LiveProjectButton from '../components/LiveProjectButton';
 import { projects, type Project } from '../data/portfolio';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
+  { id: 'web', label: 'Web & Full-Stack' },
   { id: 'cybersecurity', label: 'Cybersecurity' },
-  { id: 'full-stack', label: 'Full-Stack & Community' },
-  { id: 'ai-3d', label: 'AI & 3D Tech' },
+  { id: 'ai-mobile', label: 'AI & Mobile' },
 ] as const;
 
 function ProjectVisual({ project }: { project: Project }) {
@@ -30,24 +30,30 @@ function ProjectVisual({ project }: { project: Project }) {
       />
     );
   }
+
+  const label = project.displayTitle ?? project.name;
   const steps =
-    project.id === 'vaakyasign'
-      ? ['Sign Video', 'Word Recognition', 'Gloss Map', '3D Avatar']
-      : project.id === 'aquaguard'
-        ? ['Water Contamination', 'Community Impact', 'Clean Access Scope']
-        : [project.category, project.status];
+    project.id === 'brnweb'
+      ? ['English & മലയാളം', '11 Mood Buckets', 'Safety Filter', 'Victim Card PNG']
+      : project.id === 'vaakyasign'
+        ? ['Sign Video', 'Word Recognition', 'Gloss Map', '3D Avatar']
+        : project.id === 'bus-management'
+          ? ['Admin Console', 'Driver App', 'Parent Portal', 'EAS Workflow']
+          : [project.category, project.status];
 
   return (
-    <div className={'concept-art art-' + project.id} aria-label={project.name + ' architecture illustration'} role="img">
+    <div className={'concept-art art-' + project.id} aria-label={label + ' project visual'} role="img">
       <div className="art-rings" aria-hidden="true"><i /><i /><i /></div>
       <div className="concept-center">
-        {project.id === 'vaakyasign' ? (
-          <Hand size={44} aria-hidden="true" />
-        ) : project.id === 'aquaguard' ? (
-          <Waves size={44} aria-hidden="true" />
-        ) : (
-          <span>{project.name}</span>
-        )}
+        {project.id === 'brnweb' ? (
+          <Flame size={42} aria-hidden="true" />
+        ) : project.id === 'vaakyasign' ? (
+          <Hand size={42} aria-hidden="true" />
+        ) : project.id === 'bus-management' ? (
+          <Bus size={42} aria-hidden="true" />
+        ) : null}
+        <span className="concept-title">{label}</span>
+        {project.context && <span className="concept-sub">{project.context}</span>}
         <div className="concept-flow" aria-hidden="true">
           {steps.map(step => <span key={step}>{step}</span>)}
         </div>
@@ -105,6 +111,7 @@ export default function ProjectsSection() {
       <div className="project-list">
         {visibleProjects.map(project => {
           const projectNumber = projects.findIndex(p => p.id === project.id) + 1;
+          const heading = project.displayTitle ?? project.name;
           return (
             <FadeIn key={project.id} y={24} duration={0.5}>
               <article className={'project-card project-' + project.id}>
@@ -113,7 +120,12 @@ export default function ProjectsSection() {
                     <span className="project-number">{String(projectNumber).padStart(2, '0')}</span>
                     <span>{project.category}</span>
                   </div>
-                  <h3>{project.name}</h3>
+                  {(project.displayTitle || project.context) && (
+                    <p className="project-context-tag">
+                      {[project.displayTitle ? project.name : '', project.context].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  <h3>{heading}</h3>
                   <p className="body-copy">{project.description}</p>
                   <div className="project-brief">
                     <p><strong>Problem:</strong> {project.problemStatement}</p>
@@ -130,7 +142,7 @@ export default function ProjectsSection() {
                       className="detail-link"
                       type="button"
                       onClick={() => open(project)}
-                      aria-label={'View details for ' + project.name}
+                      aria-label={'View details for ' + heading}
                       aria-haspopup="dialog"
                     >
                       Project details <ArrowUpRight size={16} aria-hidden="true" />
@@ -143,7 +155,7 @@ export default function ProjectsSection() {
                   className="project-preview"
                   onClick={() => open(project)}
                   aria-haspopup="dialog"
-                  aria-label={'Preview ' + project.name}
+                  aria-label={'Preview ' + heading}
                 >
                   <ProjectVisual project={project} />
                   <span className="preview-arrow"><ArrowUpRight size={18} aria-hidden="true" /></span>
@@ -172,14 +184,16 @@ export default function ProjectsSection() {
           </button>
           {selected && (
             <>
-              <p className="dialog-category">{selected.category}</p>
-              <h2 id="project-dialog-title">{selected.name}</h2>
+              <p className="dialog-category">
+                {[selected.displayTitle ? selected.name : '', selected.category, selected.context].filter(Boolean).join(' · ')}
+              </p>
+              <h2 id="project-dialog-title">{selected.displayTitle ?? selected.name}</h2>
               <p className="project-status"><i aria-hidden="true" />{selected.status}</p>
               <figure>
                 <div className={'dialog-visual project-' + selected.id}>
                   <ProjectVisual key={selected.id} project={selected} />
                 </div>
-                <figcaption>{selected.image?.caption ?? 'Project architecture overview'}</figcaption>
+                <figcaption>{selected.image?.caption ?? (selected.displayTitle ?? selected.name) + ' overview'}</figcaption>
               </figure>
               <div className="dialog-sections">
                 <div className="dialog-block">
