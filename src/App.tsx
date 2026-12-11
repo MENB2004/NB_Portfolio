@@ -5,7 +5,7 @@ import MarqueeSection from './sections/MarqueeSection';
 import AboutSection from './sections/AboutSection';
 import SkillsSection from './sections/SkillsSection';
 import ProjectsSection from './sections/ProjectsSection';
-import GitHubSection from './sections/GitHubSection';
+import { GitHubProfileSection, ContributionActivitySection } from './sections/GitHubSection';
 import { ExperienceSection, EducationSection, BeyondSection } from './sections/BackgroundSections';
 import SecuritySection from './sections/SecuritySection';
 import ContactSection from './sections/ContactSection';
@@ -74,7 +74,7 @@ export default function App() {
     <CustomCursor />
     <Navbar onOpenTerminal={() => { setPaletteOpen(false); setTerminalOpen(true); }} onOpenPalette={() => { setTerminalOpen(false); setPaletteOpen(true); }} />
     <main id="main" tabIndex={-1}>
-      <HeroSection /><MarqueeSection /><AboutSection /><SkillsSection /><ProjectsSection /><GitHubSection />
+      <HeroSection /><MarqueeSection /><AboutSection /><SkillsSection /><GitHubProfileSection /><ProjectsSection /><ContributionActivitySection />
       <ExperienceSection /><EducationSection /><SecuritySection /><BeyondSection /><ArcadeRoom selected={selectedGame} onSelect={setSelectedGame} /><ContactSection />
     </main>
     <Footer onOpenTerminal={() => { setPaletteOpen(false); setTerminalOpen(true); }} onOpenPalette={() => { setTerminalOpen(false); setPaletteOpen(true); }} />

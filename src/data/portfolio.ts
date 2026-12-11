@@ -19,7 +19,17 @@ export const profile = {
   github: 'https://github.com/MENB2004',
   githubUsername: 'MENB2004',
   githubEndpoint: '/api/github',
-  featuredRepos: ['Vishadam_Web', 'Vaakyasign', 'Password_mutation', 'SchoolBus-Management-System', 'Naam', 'Smart-Resume-AI'],
+  featuredRepos: [
+    'Vishadam_Web',
+    'Vaakyasign',
+    'Password_mutation',
+    'SchoolBus-Management-System',
+    'Naam',
+    'Smart-Resume-AI',
+    'PitchPulse_AI',
+    'Department_Library',
+    'Malayalam_Q-A-',
+  ],
   linkedin: 'https://www.linkedin.com/in/nived-b-9bb47b27b',
   instagram: 'https://www.instagram.com/__mr__nb__2k4__',
   resumePdf: '/resume/Nived_B_Resume.pdf',
@@ -251,6 +261,92 @@ export const projects: Project[] = [
     },
     repository: 'https://github.com/MENB2004/Naam',
     demo: 'https://naam-duk.vercel.app',
+  },
+  {
+    id: 'smart-resume',
+    name: 'Smart Resume AI',
+    category: 'Mobile app / AI career tools',
+    filterGroup: 'ai-mobile',
+    description:
+      'A cross-platform React Native & Expo resume builder powered by Google Gemini AI for real-time ATS scoring, keyword gap detection, job description matching, and formatted PDF export.',
+    problemStatement:
+      'Job seekers often struggle to structure ATS-compliant resumes cleanly and measure how closely their profile aligns with a specific job description.',
+    solution:
+      'Built an Expo mobile app with Fresher and Experienced workflows, React Hook Form + Zod validation, Supabase authentication, Gemini AI ATS analysis, and expo-print PDF export.',
+    contribution:
+      'Implemented the light and OLED-black Expo UI, form schema validation, Gemini AI ATS scoring & job-matcher workflow, and printable serif PDF export pipeline.',
+    status: 'Verified repository',
+    stack: ['React Native', 'Expo', 'TypeScript', 'Supabase', 'Gemini AI'],
+    details: [
+      'Switches between tailored Fresher (Education & Projects) and Experienced (Work History) layouts with React Hook Form and Zod validation.',
+      'Integrates Google Gemini API for ATS compatibility scores, missing keyword feedback, and job-description matching alongside Supabase persistence.',
+    ],
+    repository: 'https://github.com/MENB2004/Smart-Resume-AI',
+  },
+  {
+    id: 'pitchpulse',
+    name: 'PitchPulse AI',
+    category: 'Web analytics / AI tactical forecaster',
+    filterGroup: 'ai-mobile',
+    description:
+      'A real-time FIFA World Cup analytics dashboard featuring 48-hour fixture tracking, match telemetry (xG, possession, shots), Recharts squad visualizations, and tactical forecasting.',
+    problemStatement:
+      'Following live fixtures, comparing team performance statistics, and exploring pre-match tactical scenarios usually requires piecing together disconnected feeds.',
+    solution:
+      'Built a React + Vite interactive analytics platform powered by Supabase, Recharts telemetry charts, Framer Motion transitions, and a tactical forecast module.',
+    contribution:
+      'Created the live schedule & match telemetry tracker, interactive Recharts visualization panels, Supabase backend integration, and responsive dark dashboard layout.',
+    status: 'Live on Vercel',
+    stack: ['React', 'Vite', 'Supabase', 'Recharts', 'Framer Motion'],
+    details: [
+      'Tracks rolling 48-hour ongoing, completed, and upcoming fixtures with expected goals (xG), possession, shots, and pass accuracy views.',
+      'Combines Supabase data storage with Recharts visualizations and smooth Framer Motion transitions.',
+    ],
+    repository: 'https://github.com/MENB2004/PitchPulse_AI',
+    demo: 'https://pitch-pulse-ai-rho.vercel.app',
+  },
+  {
+    id: 'department-library',
+    name: 'Department Library',
+    category: 'Full-stack web / Academic management',
+    filterGroup: 'web',
+    description:
+      'A full-stack MERN management platform built for the Computer Science department to catalog academic books, track borrowing circulations, and maintain circulation history.',
+    problemStatement:
+      'Departmental libraries relying on manual registers lack searchable catalogs, real-time issue/return visibility, and authenticated circulation records.',
+    solution:
+      'Developed a separated React + Bootstrap frontend and Express + MongoDB REST API backend using JWT authentication and bcrypt credential hashing.',
+    contribution:
+      'Implemented the Express/Mongoose REST API, JWT role-based routes, book inventory & circulation tracking, and responsive React portal.',
+    status: 'Live on Vercel',
+    stack: ['React', 'Node.js', 'Express', 'MongoDB', 'JWT'],
+    details: [
+      'Provides separated backend (Express + Mongoose + JWT + bcryptjs) and frontend (React + React Router + Bootstrap) services.',
+      'Manages Computer Science department book inventories, student circulations, and historical borrowing logs.',
+    ],
+    repository: 'https://github.com/MENB2004/Department_Library',
+    demo: 'https://department-library.vercel.app',
+  },
+  {
+    id: 'malayalam-qa',
+    name: 'Malayalam Q&A',
+    category: 'NLP / Knowledge graph QA',
+    filterGroup: 'ai-mobile',
+    description:
+      'A Malayalam-language question answering system combining PDF and image OCR ingestion, NetworkX knowledge graphs, FAISS dense retrieval, and XLM-RoBERTa span extraction.',
+    problemStatement:
+      'Extracting accurate answers from unstructured Malayalam documents and scanned PDFs requires native-script OCR alongside multilingual semantic retrieval.',
+    solution:
+      'Built a Python/Flask application pairing Tesseract OCR and PyPDF2 extraction with multilingual-e5-base FAISS indexing, NetworkX knowledge graphs, and xlm-roberta-base-squad2 QA.',
+    contribution:
+      'Developed the Flask QA pipeline, Tesseract/PyPDF2 document processor, NetworkX entity-relation graph workflow, and dual-model inference comparison.',
+    status: 'Verified repository',
+    stack: ['Python', 'Flask', 'PyTorch', 'Transformers', 'FAISS'],
+    details: [
+      'Ingests uploaded documents and scanned PDFs via PyPDF2, pdf2image, OpenCV, and pytesseract before building NetworkX knowledge graphs.',
+      'Compares semantic retrieval outputs from multilingual-e5-base indexed in FAISS and extractive QA from xlm-roberta-base-squad2.',
+    ],
+    repository: 'https://github.com/MENB2004/Malayalam_Q-A-',
   },
 ];
 

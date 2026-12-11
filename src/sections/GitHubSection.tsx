@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowUpRight, Code2, FolderGit2, GitFork, Github, RefreshCw, Star } from 'lucide-react';
+import {
+  Activity,
+  ArrowUpRight,
+  Github,
+  RefreshCw,
+} from 'lucide-react';
 import FadeIn from '../components/FadeIn';
 import { profile } from '../data/portfolio';
 
@@ -12,45 +17,52 @@ interface GitHubProfile {
   publicRepos: number;
   followers: number;
   following: number;
+  createdAt?: string;
 }
 
-interface GitHubRepo {
-  id: number;
-  name: string;
-  fullName: string;
-  description: string;
-  htmlUrl: string;
-  homepage: string;
-  language: string | null;
-  stargazersCount: number;
-  forksCount: number;
-  fork: boolean;
-  updatedAt: string;
+interface ContributionDay {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+  weekday: number;
 }
 
-interface GitHubEventItem {
-  id: string;
-  type: string;
-  repoName: string;
-  repoUrl: string;
-  createdAt: string;
-  summary: string;
+interface ContributionWeek {
+  days: Array<ContributionDay | null>;
+}
+
+interface ContributionCalendar {
+  year: string;
+  label: string;
+  totalContributions: number;
+  availableYears: string[];
+  weeks: ContributionWeek[];
+  source: string;
+  available: boolean;
+  stale?: boolean;
+  error?: string;
 }
 
 interface GitHubData {
-  profile: GitHubProfile;
-  repos: GitHubRepo[];
-  activity: GitHubEventItem[];
+  profile: GitHubProfile | null;
+  profileError?: string;
+  contributions: ContributionCalendar;
   fetchedAt: string;
   stale?: boolean;
 }
 
-const CLIENT_CACHE_KEY = `gh-cache-${profile.githubUsername}-v1`;
+const CLIENT_CACHE_PREFIX = `gh-cache-${profile.githubUsername}-v5`;
 const CLIENT_CACHE_TTL_MS = 15 * 60 * 1000;
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
-function readClientCache(): GitHubData | null {
+function getCacheKey(year: string) {
+  return `${CLIENT_CACHE_PREFIX}:${year}`;
+}
+
+function readClientCache(year: string): GitHubData | null {
   try {
-    const raw = sessionStorage.getItem(CLIENT_CACHE_KEY);
+    const raw = sessionStorage.getItem(getCacheKey(year));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { savedAt: number; data: GitHubData };
     if (Date.now() - parsed.savedAt > CLIENT_CACHE_TTL_MS) return null;
@@ -60,183 +72,262 @@ function readClientCache(): GitHubData | null {
   }
 }
 
-function writeClientCache(data: GitHubData) {
+function writeClientCache(year: string, data: GitHubData) {
   try {
-    sessionStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data }));
+    sessionStorage.setItem(getCacheKey(year), JSON.stringify({ savedAt: Date.now(), data }));
   } catch {
     // Ignore storage quota or private-mode restrictions.
   }
 }
 
+function clearClientCache() {
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(CLIENT_CACHE_PREFIX)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 async function fetchDirectPublicGitHub(signal: AbortSignal): Promise<GitHubData> {
-  const base = `https://api.github.com/users/${profile.githubUsername}`;
-  const [userRes, reposRes, eventsRes] = await Promise.all([
-    fetch(base, { signal, headers: { Accept: 'application/vnd.github+json' } }),
-    fetch(`${base}/repos?per_page=100&sort=updated`, { signal, headers: { Accept: 'application/vnd.github+json' } }),
-    fetch(`${base}/events/public?per_page=12`, { signal, headers: { Accept: 'application/vnd.github+json' } }).catch(() => null),
-  ]);
-  if (!userRes.ok || !reposRes.ok) {
-    const status = userRes.status === 403 || userRes.status === 429 || reposRes.status === 403 || reposRes.status === 429 ? 429 : 503;
+  const userRes = await fetch(`https://api.github.com/users/${profile.githubUsername}`, {
+    signal,
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+  if (!userRes.ok) {
+    const isRateLimited = userRes.status === 403 || userRes.status === 429;
     throw new Error(
-      status === 429
+      isRateLimited
         ? 'GitHub API rate limit temporarily reached. Please try again shortly.'
-        : 'Unable to load public GitHub repositories right now.',
+        : 'Unable to load public GitHub profile right now.',
     );
   }
   const user = await userRes.json();
-  const rawRepos = await reposRes.json();
-  const rawEvents = eventsRes && eventsRes.ok ? await eventsRes.json() : [];
-
-  const repos: GitHubRepo[] = Array.isArray(rawRepos)
-    ? rawRepos
-        .filter((r: Record<string, unknown>) => r && !r.private)
-        .map((r: Record<string, unknown>) => ({
-          id: Number(r.id),
-          name: String(r.name ?? ''),
-          fullName: String(r.full_name ?? ''),
-          description: String(r.description ?? ''),
-          htmlUrl: String(r.html_url ?? ''),
-          homepage: String(r.homepage ?? ''),
-          language: typeof r.language === 'string' ? r.language : null,
-          stargazersCount: Number(r.stargazers_count) || 0,
-          forksCount: Number(r.forks_count) || 0,
-          fork: Boolean(r.fork),
-          updatedAt: String(r.pushed_at ?? r.updated_at ?? ''),
-        }))
-    : [];
-
-  const activity: GitHubEventItem[] = Array.isArray(rawEvents)
-    ? rawEvents
-        .filter((ev: Record<string, unknown>) =>
-          ev && ['PushEvent', 'CreateEvent', 'PullRequestEvent', 'ReleaseEvent'].includes(String(ev.type)),
-        )
-        .slice(0, 5)
-        .map((ev: Record<string, unknown>) => {
-          const repoObj = ev.repo as { name?: string } | undefined;
-          const repoName = repoObj?.name ?? '';
-          const shortName = repoName.includes('/') ? repoName.split('/')[1] : repoName;
-          return {
-            id: String(ev.id),
-            type: String(ev.type),
-            repoName: shortName || repoName,
-            repoUrl: repoName ? `https://github.com/${repoName}` : profile.github,
-            createdAt: String(ev.created_at ?? ''),
-            summary: ev.type === 'PushEvent' ? 'Pushed updates' : ev.type === 'CreateEvent' ? 'Created repository' : 'Public activity',
-          };
-        })
-    : [];
 
   return {
     profile: {
       login: String(user.login ?? profile.githubUsername),
-      name: String(user.name ?? user.login ?? profile.name),
+      name: String(user.name ?? user.login ?? 'NIVED B'),
       bio: String(user.bio ?? ''),
       avatarUrl: String(user.avatar_url ?? ''),
       htmlUrl: String(user.html_url ?? profile.github),
-      publicRepos: Number(user.public_repos) || repos.length,
+      publicRepos: Number(user.public_repos) || 0,
       followers: Number(user.followers) || 0,
       following: Number(user.following) || 0,
     },
-    repos,
-    activity,
+    contributions: {
+      year: 'last',
+      label: '',
+      totalContributions: 0,
+      availableYears: ['last'],
+      weeks: [],
+      source: 'static-fallback',
+      available: false,
+      error: 'Contribution calendar requires the server endpoint (/api/github).',
+    },
     fetchedAt: new Date().toISOString(),
   };
 }
 
-function formatDate(iso: string) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+// Shared store so GitHubProfileSection and ContributionActivitySection never trigger duplicate requests.
+interface FeedSnapshot {
+  year: string;
+  data: GitHubData | null;
+  status: 'loading' | 'ready' | 'error';
+  updatingCalendar: boolean;
+  errorMsg: string;
+  calendarError: string;
 }
 
-export default function GitHubSection() {
-  const [data, setData] = useState<GitHubData | null>(() => readClientCache());
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(() => (readClientCache() ? 'ready' : 'loading'));
-  const [errorMsg, setErrorMsg] = useState('');
-  const [languageFilter, setLanguageFilter] = useState<string>('Featured');
-  const [reloadTick, setReloadTick] = useState(0);
+const initialLastCache = typeof sessionStorage !== 'undefined' ? readClientCache('last') : null;
+let feedState: FeedSnapshot = {
+  year: 'last',
+  data: initialLastCache,
+  status: initialLastCache ? 'ready' : 'loading',
+  updatingCalendar: false,
+  errorMsg: '',
+  calendarError: '',
+};
 
-  const load = useCallback(async (signal: AbortSignal, bypassCache: boolean) => {
-    if (!bypassCache) {
-      const cached = readClientCache();
-      if (cached) {
-        setData(cached);
-        setStatus('ready');
-        return;
-      }
+const listeners = new Set<() => void>();
+let activeRequestKey: string | null = null;
+
+function notify() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+async function fetchFeed(year: string, forceRefresh = false) {
+  if (!forceRefresh) {
+    const cached = readClientCache(year);
+    if (cached) {
+      feedState = {
+        year,
+        data: cached,
+        status: 'ready',
+        updatingCalendar: false,
+        errorMsg: '',
+        calendarError: '',
+      };
+      notify();
+      return;
     }
-    setStatus('loading');
-    setErrorMsg('');
-    try {
-      const res = await fetch(profile.githubEndpoint, {
-        signal,
-        headers: { Accept: 'application/json' },
-      });
-      const contentType = res.headers.get('content-type') ?? '';
-      if (res.ok && contentType.includes('application/json')) {
-        const json = (await res.json()) as GitHubData;
-        writeClientCache(json);
-        setData(json);
-        setStatus('ready');
-        return;
-      }
-      if (res.status !== 404 && contentType.includes('application/json')) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errBody.error || 'Unable to load GitHub repositories.');
-      }
-      const fallbackData = await fetchDirectPublicGitHub(signal);
-      writeClientCache(fallbackData);
-      setData(fallbackData);
-      setStatus('ready');
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      setErrorMsg((err as Error).message || 'Unable to load GitHub repositories right now.');
-      setStatus('error');
+  } else {
+    clearClientCache();
+  }
+
+  const reqKey = `${year}:${forceRefresh ? Date.now() : 'cached'}`;
+  if (activeRequestKey === reqKey) return;
+  activeRequestKey = reqKey;
+
+  const hasExistingData = Boolean(feedState.data);
+  feedState = {
+    ...feedState,
+    year,
+    status: hasExistingData ? 'ready' : 'loading',
+    updatingCalendar: hasExistingData,
+    errorMsg: '',
+    calendarError: '',
+  };
+  notify();
+
+  const controller = new AbortController();
+  try {
+    const params = new URLSearchParams({ year });
+    const res = await fetch(`${profile.githubEndpoint}?${params.toString()}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    const contentType = res.headers.get('content-type') ?? '';
+    let resolved: GitHubData;
+
+    if (res.ok && contentType.includes('application/json')) {
+      resolved = (await res.json()) as GitHubData;
+    } else if (res.status !== 404 && contentType.includes('application/json')) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || 'Unable to load GitHub profile.');
+    } else {
+      resolved = await fetchDirectPublicGitHub(controller.signal);
     }
-  }, []);
+
+    if (resolved.profile) {
+      writeClientCache(year, resolved);
+    } else if (feedState.data?.profile) {
+      // Preserve previously fetched profile metrics if REST API rate-limited during a year switch.
+      resolved = { ...resolved, profile: feedState.data.profile, profileError: undefined };
+    }
+    if (feedState.year === year || forceRefresh) {
+      feedState = {
+        year,
+        data: resolved,
+        status: 'ready',
+        updatingCalendar: false,
+        errorMsg: '',
+        calendarError: '',
+      };
+      notify();
+    }
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') return;
+    const msg = (err as Error).message || 'Unable to load GitHub data right now.';
+    if (feedState.data) {
+      feedState = {
+        ...feedState,
+        year: feedState.data.contributions.year || 'last',
+        updatingCalendar: false,
+        calendarError: `Could not load ${year === 'last' ? 'last year' : year}: ${msg}`,
+      };
+    } else {
+      feedState = { ...feedState, status: 'error', updatingCalendar: false, errorMsg: msg, calendarError: '' };
+    }
+    notify();
+  } finally {
+    if (activeRequestKey === reqKey) {
+      activeRequestKey = null;
+    }
+  }
+}
+
+function useGitHubFeed() {
+  const [snapshot, setSnapshot] = useState<FeedSnapshot>(feedState);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal, reloadTick > 0);
-    return () => controller.abort();
-  }, [load, reloadTick]);
-
-  const nonForkRepos = useMemo(() => (data?.repos ?? []).filter(r => !r.fork), [data]);
-
-  const languages = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of nonForkRepos) {
-      if (r.language) set.add(r.language);
+    const sync = () => setSnapshot({ ...feedState });
+    listeners.add(sync);
+    if (!feedState.data && !activeRequestKey) {
+      void fetchFeed(feedState.year);
     }
-    return ['Featured', 'All', ...Array.from(set).sort()];
-  }, [nonForkRepos]);
+    return () => {
+      listeners.delete(sync);
+    };
+  }, []);
 
-  const displayedRepos = useMemo(() => {
-    if (languageFilter === 'Featured') {
-      const rank = new Map(profile.featuredRepos.map((name, idx) => [name.toLowerCase(), idx]));
-      const sorted = [...nonForkRepos].sort((a, b) => {
-        const ra = rank.get(a.name.toLowerCase()) ?? 999;
-        const rb = rank.get(b.name.toLowerCase()) ?? 999;
-        if (ra !== rb) return ra - rb;
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  const selectYear = useCallback((year: string) => {
+    if (year === feedState.year && !feedState.errorMsg) return;
+    void fetchFeed(year);
+  }, []);
+
+  const retry = useCallback(() => {
+    void fetchFeed(feedState.year, true);
+  }, []);
+
+  return { ...snapshot, selectYear, retry };
+}
+
+function formatHeatmapTooltip(day: ContributionDay) {
+  const date = new Date(`${day.date}T00:00:00Z`);
+  const formatted = Number.isNaN(date.getTime())
+    ? day.date
+    : date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
       });
-      return sorted.slice(0, 6);
+  if (day.count === 0) return `No contributions on ${formatted}`;
+  return `${day.count} contribution${day.count === 1 ? '' : 's'} on ${formatted}`;
+}
+
+function computeMonthLabels(weeks: ContributionWeek[]) {
+  const labels: Array<{ weekIndex: number; label: string }> = [];
+  let lastMonth = -1;
+  let lastPlacedIndex = -4;
+
+  weeks.forEach((week, idx) => {
+    const firstValid = week.days.find(Boolean);
+    if (!firstValid) return;
+    const month = new Date(`${firstValid.date}T00:00:00Z`).getUTCMonth();
+    if (month !== lastMonth) {
+      lastMonth = month;
+      if (idx - lastPlacedIndex >= 3) {
+        labels.push({ weekIndex: idx, label: MONTH_NAMES[month] });
+        lastPlacedIndex = idx;
+      }
     }
-    if (languageFilter === 'All') {
-      return nonForkRepos.slice(0, 9);
-    }
-    return nonForkRepos.filter(r => r.language === languageFilter).slice(0, 6);
-  }, [nonForkRepos, languageFilter]);
+  });
+
+  return labels;
+}
+
+export function GitHubProfileSection() {
+  const { data, status, errorMsg, retry } = useGitHubFeed();
 
   return (
     <section id="github" aria-labelledby="github-title" className="github-section section-space">
-      <div className="frame">
-        <div className="github-head">
+      <div className="frame github-profile-band">
+        <div className="github-profile-intro">
           <FadeIn>
-            <p className="small-label">Open source & repositories</p>
+            <p className="small-label">GitHub Profile</p>
             <h2 id="github-title" className="display-heading hero-heading">GitHub</h2>
           </FadeIn>
+          <p className="body-copy">
+            Open-source repositories, technical prototypes, and development record published under @{profile.githubUsername}.
+          </p>
           <a
             className="primary-action"
             href={`${profile.github}?tab=repositories`}
@@ -249,39 +340,33 @@ export default function GitHubSection() {
           </a>
         </div>
 
-        {status === 'loading' && (
-          <div className="github-loading" role="status" aria-live="polite">
-            <div className="github-skeleton-card" />
-            <div className="github-skeleton-grid">
-              <div className="github-skeleton-item" />
-              <div className="github-skeleton-item" />
-              <div className="github-skeleton-item" />
+        <div className="github-profile-slot">
+          {status === 'loading' && (
+            <div className="github-skeleton-card github-skeleton-compact" role="status" aria-live="polite">
+              <span className="sr-only">Loading GitHub profile…</span>
             </div>
-            <span className="sr-only">Loading public GitHub profile and repositories…</span>
-          </div>
-        )}
+          )}
 
-        {status === 'error' && (
-          <div className="github-state-box" role="alert">
-            <Github size={24} aria-hidden="true" />
-            <div>
-              <h3>Live GitHub feed unavailable</h3>
-              <p>{errorMsg}</p>
+          {(status === 'error' || (status === 'ready' && data && !data.profile)) && (
+            <div className="github-state-box" role="alert">
+              <Github size={22} aria-hidden="true" />
+              <div>
+                <h3>GitHub profile unavailable</h3>
+                <p>{data?.profileError || errorMsg}</p>
+              </div>
+              <div className="github-state-actions">
+                <button type="button" className="detail-link" onClick={retry}>
+                  <RefreshCw size={15} aria-hidden="true" /> Retry
+                </button>
+                <a className="inline-link" href={profile.github} target="_blank" rel="noreferrer">
+                  Open profile <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </div>
             </div>
-            <div className="github-state-actions">
-              <button type="button" className="detail-link" onClick={() => setReloadTick(t => t + 1)}>
-                <RefreshCw size={15} aria-hidden="true" /> Retry
-              </button>
-              <a className="inline-link" href={profile.github} target="_blank" rel="noreferrer">
-                Open GitHub profile <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-        )}
+          )}
 
-        {status === 'ready' && data && (
-          <div className="github-grid">
-            <aside className="github-profile-card">
+          {status === 'ready' && data?.profile && (
+            <aside className="github-profile-card" aria-label="GitHub profile summary">
               <div className="github-profile-top">
                 {data.profile.avatarUrl ? (
                   <img
@@ -304,11 +389,9 @@ export default function GitHubSection() {
                 </div>
               </div>
 
-              {data.profile.bio && <p className="body-copy">{data.profile.bio}</p>}
-
               <dl className="github-stats">
                 <div>
-                  <dt>Public repos</dt>
+                  <dt>Public repositories</dt>
                   <dd>{data.profile.publicRepos}</dd>
                 </div>
                 <div>
@@ -321,78 +404,193 @@ export default function GitHubSection() {
                 </div>
               </dl>
 
-              {data.activity.length > 0 && (
-                <div className="github-activity">
-                  <p className="small-label"><Activity size={13} aria-hidden="true" /> Recent public activity</p>
-                  <ul>
-                    {data.activity.map(item => (
-                      <li key={item.id}>
-                        <a href={item.repoUrl} target="_blank" rel="noreferrer">
-                          <span>{item.repoName}</span>
-                          <small>{item.summary} · {formatDate(item.createdAt)}</small>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
               <a className="inline-link" href={data.profile.htmlUrl} target="_blank" rel="noreferrer">
                 github.com/{data.profile.login} <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             </aside>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
-            <div className="github-repos-wrap">
-              <div className="github-filter" role="group" aria-label="Filter repositories">
-                {languages.map(lang => (
-                  <button
-                    key={lang}
-                    type="button"
-                    className="projects-filter-btn"
-                    aria-pressed={languageFilter === lang}
-                    onClick={() => setLanguageFilter(lang)}
-                  >
-                    {lang}
-                  </button>
-                ))}
+export function ContributionActivitySection() {
+  const { data, year: selectedYear, status, updatingCalendar, errorMsg, calendarError, selectYear, retry } = useGitHubFeed();
+  const [activeDay, setActiveDay] = useState<{ day: ContributionDay; weekIndex: number } | null>(null);
+
+  const weeks = useMemo(() => data?.contributions?.weeks ?? [], [data?.contributions?.weeks]);
+  const monthLabels = useMemo(() => computeMonthLabels(weeks), [weeks]);
+
+  const handleYearChange = (year: string) => {
+    setActiveDay(null);
+    selectYear(year);
+  };
+
+  return (
+    <section id="contributions" aria-labelledby="contributions-title" className="contrib-band section-space">
+      <div className="frame">
+        <div className="contrib-band-head">
+          <FadeIn>
+            <p className="small-label">
+              <Activity size={13} aria-hidden="true" /> Contribution activity
+            </p>
+            <h2 id="contributions-title" className="display-heading contrib-section-title">
+              Contribution Activity
+            </h2>
+          </FadeIn>
+          <a className="inline-link" href={profile.github} target="_blank" rel="noreferrer">
+            @{profile.githubUsername} <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+        </div>
+
+        {status === 'loading' && (
+          <div className="github-skeleton-item contrib-skeleton" role="status" aria-live="polite">
+            <span className="sr-only">Loading GitHub contribution heatmap…</span>
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="github-state-box" role="alert">
+            <div>
+              <h3>Contribution activity unavailable</h3>
+              <p>{errorMsg}</p>
+            </div>
+            <div className="github-state-actions">
+              <button type="button" className="detail-link" onClick={retry}>
+                <RefreshCw size={15} aria-hidden="true" /> Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {status === 'ready' && data && (
+          <div className="github-activity-panel" aria-busy={updatingCalendar}>
+            <div className="contrib-section">
+              <div className="contrib-head">
+                <h3 className="contrib-title">
+                  {data.contributions.available
+                    ? data.contributions.label
+                    : 'Contribution calendar unavailable in static mode'}
+                </h3>
+
+                {data.contributions.availableYears.length > 1 && (
+                  <div className="contrib-year-tabs" role="group" aria-label="Select contribution year">
+                    {data.contributions.availableYears.map(yr => (
+                      <button
+                        key={yr}
+                        type="button"
+                        className="contrib-year-btn"
+                        aria-pressed={selectedYear === yr}
+                        onClick={() => handleYearChange(yr)}
+                      >
+                        {yr === 'last' ? 'Last year' : yr}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {displayedRepos.length === 0 ? (
-                <div className="github-state-box">
-                  <FolderGit2 size={22} aria-hidden="true" />
-                  <p>No public repositories match the selected filter.</p>
+              {calendarError && (
+                <p className="contrib-error-note" role="status">{calendarError}</p>
+              )}
+
+              {!data.contributions.available ? (
+                <div className="github-empty-state">
+                  <p>{data.contributions.error || 'Contribution history is currently unavailable.'}</p>
+                  <a className="inline-link" href={data.profile?.htmlUrl || profile.github} target="_blank" rel="noreferrer">
+                    View contributions on GitHub <ArrowUpRight size={15} aria-hidden="true" />
+                  </a>
                 </div>
               ) : (
-                <div className="github-repo-grid">
-                  {displayedRepos.map(repo => (
-                    <article key={repo.id} className="github-repo-card">
-                      <div className="github-repo-top">
-                        <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="github-repo-name">
-                          <FolderGit2 size={17} aria-hidden="true" />
-                          <span>{repo.name}</span>
-                          <ArrowUpRight size={15} aria-hidden="true" />
-                        </a>
-                        {repo.language && (
-                          <span className="github-lang">
-                            <Code2 size={13} aria-hidden="true" />
-                            {repo.language}
-                          </span>
-                        )}
+                <div className="contrib-board">
+                  <div className="contrib-scroll">
+                    <div
+                      className="contrib-calendar"
+                      style={{ '--weeks-count': weeks.length } as React.CSSProperties}
+                    >
+                      <div className="contrib-months" aria-hidden="true">
+                        <span />
+                        <div className="contrib-month-track">
+                          {monthLabels.map(m => (
+                            <span
+                              key={`${m.label}-${m.weekIndex}`}
+                              style={{ gridColumnStart: m.weekIndex + 1 }}
+                            >
+                              {m.label}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <p className="github-repo-desc">
-                        {repo.description || 'Public repository under @' + data.profile.login + '.'}
-                      </p>
-                      <div className="github-repo-meta">
-                        <span aria-label={`${repo.stargazersCount} stars`}>
-                          <Star size={14} aria-hidden="true" /> {repo.stargazersCount}
-                        </span>
-                        <span aria-label={`${repo.forksCount} forks`}>
-                          <GitFork size={14} aria-hidden="true" /> {repo.forksCount}
-                        </span>
-                        {repo.updatedAt && <span className="github-updated">Updated {formatDate(repo.updatedAt)}</span>}
+
+                      <div className="contrib-body">
+                        <div className="contrib-weekdays" aria-hidden="true">
+                          {WEEKDAY_LABELS.map((day, idx) => (
+                            <span key={idx}>{day}</span>
+                          ))}
+                        </div>
+
+                        <div
+                          className="contrib-weeks"
+                          role="grid"
+                          aria-label={data.contributions.label}
+                          onMouseLeave={() => setActiveDay(null)}
+                        >
+                          {weeks.map((week, weekIdx) => (
+                            <div key={weekIdx} className="contrib-week-col" role="row">
+                              {week.days.map((day, dayIdx) =>
+                                day ? (
+                                  <div key={day.date} className="contrib-cell-wrap">
+                                    <button
+                                      type="button"
+                                      className={`contrib-cell contrib-level-${day.level}`}
+                                      aria-label={formatHeatmapTooltip(day)}
+                                      data-active={activeDay?.day.date === day.date || undefined}
+                                      onMouseEnter={() => setActiveDay({ day, weekIndex: weekIdx })}
+                                      onFocus={() => setActiveDay({ day, weekIndex: weekIdx })}
+                                      onBlur={() => setActiveDay(prev => (prev?.day.date === day.date ? null : prev))}
+                                      onClick={() => setActiveDay({ day, weekIndex: weekIdx })}
+                                    />
+                                    {activeDay?.day.date === day.date && (
+                                      <span
+                                        className="contrib-popover"
+                                        role="tooltip"
+                                        data-edge={
+                                          weekIdx < 7 ? 'start' : weekIdx > weeks.length - 8 ? 'end' : 'mid'
+                                        }
+                                      >
+                                        {formatHeatmapTooltip(day)}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span key={`pad-${weekIdx}-${dayIdx}`} className="contrib-cell-empty" aria-hidden="true" />
+                                ),
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </article>
-                  ))}
+                    </div>
+                  </div>
+
+                  <div className="contrib-footer">
+                    <p className="contrib-tooltip-readout" aria-live="polite">
+                      {activeDay
+                        ? formatHeatmapTooltip(activeDay.day)
+                        : 'Hover or focus any day square to inspect daily contributions.'}
+                    </p>
+
+                    <div className="contrib-legend" aria-hidden="true">
+                      <span>Less</span>
+                      <span className="contrib-cell contrib-level-0" />
+                      <span className="contrib-cell contrib-level-1" />
+                      <span className="contrib-cell contrib-level-2" />
+                      <span className="contrib-cell contrib-level-3" />
+                      <span className="contrib-cell contrib-level-4" />
+                      <span>More</span>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

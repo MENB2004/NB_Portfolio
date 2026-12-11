@@ -60,10 +60,18 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenTermin
       {
         id: 'sec-github',
         group: 'Navigate',
-        label: 'GitHub Repositories',
+        label: 'GitHub Profile',
         hint: '#github',
-        keywords: 'github repositories menb2004 open source',
+        keywords: 'github profile menb2004 open source',
         run: () => { onClose(); onNavigate('#github'); },
+      },
+      {
+        id: 'sec-contributions',
+        group: 'Navigate',
+        label: 'Contribution Activity',
+        hint: '#contributions',
+        keywords: 'github contributions heatmap graph calendar',
+        run: () => { onClose(); onNavigate('#contributions'); },
       },
       {
         id: 'sec-education',
