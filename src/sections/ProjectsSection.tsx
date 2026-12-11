@@ -6,8 +6,23 @@ import { projects, type Project } from '../data/portfolio';
 
 function ProjectVisual({ project }: { project: Project }) {
   const [failed, setFailed] = useState(false);
-  if (project.image && !failed) return <img className="project-image" src={project.image.src} alt={project.image.alt}
-    width={project.image.width} height={project.image.height} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+  const [loaded, setLoaded] = useState(false);
+  if (project.image && !failed) {
+    return (
+      <img
+        className={'project-image' + (loaded ? ' is-loaded' : '')}
+        src={project.image.src}
+        alt={project.image.alt}
+        width={project.image.width}
+        height={project.image.height}
+        style={{ aspectRatio: `${project.image.width} / ${project.image.height}` }}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+      />
+    );
+  }
   return <div className={'concept-art art-' + project.id} aria-label={project.name + ' project illustration'} role="img">
     <div className="art-rings" aria-hidden="true"><i /><i /><i /></div>
     {project.id === 'vaakyasign' ? <Hand aria-hidden="true" /> : project.id === 'aquaguard' ? <Waves aria-hidden="true" /> : <span>{project.name}</span>}

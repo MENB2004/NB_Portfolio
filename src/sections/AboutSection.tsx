@@ -9,7 +9,7 @@ function Decoration({ name, mx, my }: { name: string; mx: MotionValue<number>; m
   const x = useSpring(useTransform(mx, v => v * 18), { stiffness: 75, damping: 18 });
   const y = useSpring(useTransform(my, v => v * 18), { stiffness: 75, damping: 18 });
   const reduced = useReducedMotion();
-  return <motion.img className={'about-decor decor-' + name} alt="" draggable={false} loading="lazy"
+  return <motion.img className={'about-decor decor-' + name} alt="" draggable={false} loading="lazy" decoding="async"
     src={'/decor/' + name + '.webp'} width={180} height={180} onError={e => { e.currentTarget.hidden = true; }} style={reduced ? undefined : { x, y }} />;
 }
 

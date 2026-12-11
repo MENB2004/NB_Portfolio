@@ -13,7 +13,7 @@
 | Phase | Title | Status | Phase File |
 |---|---|---|---|
 | **Phase A** | Inspect existing project & prepare backup | **Completed** | Removed after completion |
-| **Phase B** | Fix image/asset checks, navigation & hero upgrade | Pending | `phase/PHASE-B.md` |
+| **Phase B** | Fix image/asset checks, navigation & hero upgrade | **Completed** | Removed after completion |
 | **Phase C** | Update About & Skills sections | Pending | `phase/PHASE-C.md` |
 | **Phase D** | Implement detailed Project Showcase (README-verified) | Pending | `phase/PHASE-D.md` |
 | **Phase E** | Add live/cached GitHub integration (`MENB2004`) | Pending | `phase/PHASE-E.md` |
@@ -33,16 +33,16 @@
 - [x] Create backup snapshot in `.backup/pre-upgrade/` (51 files copied)
 - [x] Produce phase-by-phase gap analysis in `phase/` and remove `PHASE-A.md` upon completion
 
-### Phase B — Image/Asset Verification, Navigation & Hero `[PENDING]`
-- [ ] Verify all image/media paths, dimensions, aspect ratios, loading states, and fallbacks across sections
-- [ ] Verify sticky navigation (`ABOUT | SKILLS | PROJECTS | EXPERIENCE | CONTACT`), active section indicator, hover underline animation, smooth scroll, and responsive mobile drawer
-- [ ] Update Hero branding & copy in `src/data/portfolio.ts` and `src/sections/HeroSection.tsx`:
+### Phase B — Image/Asset Verification, Navigation & Hero `[COMPLETED]`
+- [x] Verify all image/media paths, dimensions, aspect ratios, loading states, and fallbacks across sections (`LivingPortrait`, `AboutSection`, `ProjectsSection`)
+- [x] Verify sticky navigation (`ABOUT | SKILLS | PROJECTS | EXPERIENCE | CONTACT`), active section indicator, hover underline animation, smooth scroll, skip-link layering, and responsive mobile drawer
+- [x] Update Hero branding & copy in `src/data/portfolio.ts` and `src/sections/HeroSection.tsx`:
   - Heading: `HI, I'M NIVED B.`
   - Subtitle: `CYBERSECURITY & SOFTWARE DEVELOPER`
   - Tagline / Intro consistent with Section 2 & Section 4 (`SECURING IDEAS. BUILDING SOFTWARE. SOLVING PROBLEMS.` + security/software description)
   - Primary CTA: `CONTACT ME`
-  - Secondary CTA: `EXPLORE MY WORK` (plus clean résumé access)
-- [ ] Preserve 3D WebGL avatar (`LivingPortrait`), subtle floating animation, spacing between heading and avatar, scroll indicator, `#080808` background, and mobile responsiveness
+  - Secondary CTA: `EXPLORE MY WORK` (plus `View résumé`)
+- [x] Preserve 3D WebGL avatar (`LivingPortrait`), floating animation, heading-to-avatar spacing, scroll indicator, `#080808` background, and mobile responsiveness
 
 ### Phase C — About & Skills `[PENDING]`
 - [ ] Update `src/data/portfolio.ts` and `src/sections/AboutSection.tsx` with Section 5 personal intro, technical interests, development philosophy, current focus, and Contact CTA (no fabricated experience)

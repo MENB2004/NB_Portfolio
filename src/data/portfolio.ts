@@ -3,8 +3,12 @@ export const navigation = ['About', 'Skills', 'Projects', 'Experience', 'Contact
 export const profile = {
   name: 'Nived B.',
   initials: 'NB',
-  subtitle: 'Developer. Builder. Innovator.',
-  introduction: 'I build digital experiences, intelligent systems and technology-driven solutions that solve real-world problems.',
+  subtitle: 'Cybersecurity & Software Developer',
+  tagline: 'Securing ideas. Building software. Solving problems.',
+  heroDescription:
+    'Building secure digital experiences and exploring technology through software development, cybersecurity and intelligent systems.',
+  introduction:
+    "I'm Nived, a technology enthusiast and developer passionate about software engineering, cybersecurity and intelligent digital solutions. I enjoy building practical applications, exploring security concepts and experimenting with emerging technologies.",
   about: [
     "Hello! I'm Nived, a technology enthusiast and developer interested in building meaningful digital solutions.",
     'I enjoy exploring software development, cybersecurity, artificial intelligence and emerging technologies.',
