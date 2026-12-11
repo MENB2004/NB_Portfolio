@@ -1,0 +1,95 @@
+# Master Implementation Tasks — Nived B. Portfolio
+
+**Project:** Nived B. — Cybersecurity & Software Developer Portfolio (`n:\NB portfolio\nived-portfolio`)
+**Stack:** React 18.3.1, TypeScript 5.5.3, Vite 8.4.2, Tailwind CSS 3.4.1, Framer Motion 12.38.0, Lucide React 0.344.0, Oxlint 1.97.0, Node HTTP server (`server/start.mjs`, `server/contact.mjs`)
+**GitHub Profile Inspected:** `https://github.com/MENB2004` (`51` public repositories)
+
+> **Workflow rule:** Execute strictly phase by phase. Each `PHASE-*.md` file holds the analysis for an upcoming phase and is removed once that phase's implementation and verification are complete. This main file (`TASKS.md`) tracks all tasks across every phase.
+
+---
+
+## Phase Overview
+
+| Phase | Title | Status | Phase File |
+|---|---|---|---|
+| **Phase A** | Inspect existing project & prepare backup | **Completed** | Removed after completion |
+| **Phase B** | Fix image/asset checks, navigation & hero upgrade | Pending | `phase/PHASE-B.md` |
+| **Phase C** | Update About & Skills sections | Pending | `phase/PHASE-C.md` |
+| **Phase D** | Implement detailed Project Showcase (README-verified) | Pending | `phase/PHASE-D.md` |
+| **Phase E** | Add live/cached GitHub integration (`MENB2004`) | Pending | `phase/PHASE-E.md` |
+| **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | Pending | `phase/PHASE-F.md` |
+| **Phase G** | Implement Interactive Terminal, `Ctrl+K` Palette & Contact updates | Pending | `phase/PHASE-G.md` |
+| **Phase H** | Responsive testing, performance, SEO, build & deployment readiness | Pending | `phase/PHASE-H.md` |
+
+---
+
+## Detailed Task Checklist
+
+### Phase A — Inspect Existing Project & Backup `[COMPLETED]`
+- [x] Inspect `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/`, `server/`, and `public/`
+- [x] Verify all image assets (`public/decor/*.webp`, `public/projects/*.webp`, `public/portrait/rest.png`, `public/favicon.png`, `public/social-card.jpg`) and `public/resume/Nived_B_Resume.pdf`
+- [x] Run baseline checks (`npm run lint` — 0 warnings/errors; `npm run build` — passed)
+- [x] Inspect public GitHub profile and repositories (`https://github.com/MENB2004`, 51 public repos + READMEs for `Naam`, `Vaakyasign`, `Password_mutation`, `Smart-Resume-AI`, `Malayalam_Q-A-`)
+- [x] Create backup snapshot in `.backup/pre-upgrade/` (51 files copied)
+- [x] Produce phase-by-phase gap analysis in `phase/` and remove `PHASE-A.md` upon completion
+
+### Phase B — Image/Asset Verification, Navigation & Hero `[PENDING]`
+- [ ] Verify all image/media paths, dimensions, aspect ratios, loading states, and fallbacks across sections
+- [ ] Verify sticky navigation (`ABOUT | SKILLS | PROJECTS | EXPERIENCE | CONTACT`), active section indicator, hover underline animation, smooth scroll, and responsive mobile drawer
+- [ ] Update Hero branding & copy in `src/data/portfolio.ts` and `src/sections/HeroSection.tsx`:
+  - Heading: `HI, I'M NIVED B.`
+  - Subtitle: `CYBERSECURITY & SOFTWARE DEVELOPER`
+  - Tagline / Intro consistent with Section 2 & Section 4 (`SECURING IDEAS. BUILDING SOFTWARE. SOLVING PROBLEMS.` + security/software description)
+  - Primary CTA: `CONTACT ME`
+  - Secondary CTA: `EXPLORE MY WORK` (plus clean résumé access)
+- [ ] Preserve 3D WebGL avatar (`LivingPortrait`), subtle floating animation, spacing between heading and avatar, scroll indicator, `#080808` background, and mobile responsiveness
+
+### Phase C — About & Skills `[PENDING]`
+- [ ] Update `src/data/portfolio.ts` and `src/sections/AboutSection.tsx` with Section 5 personal intro, technical interests, development philosophy, current focus, and Contact CTA (no fabricated experience)
+- [ ] Reorganize `skillGroups` in `src/data/portfolio.ts` into the 6 required categories:
+  1. `PROGRAMMING` (`Python`, `Java`, `C`, `JavaScript`, `TypeScript`)
+  2. `SOFTWARE DEVELOPMENT` (`React`, `Next.js`, `HTML`, `CSS`, `Tailwind CSS`, `FastAPI`, `Node.js`, `REST APIs`)
+  3. `CYBERSECURITY` (`Password Security`, `Entropy Analysis`, `Mutation Vulnerability Assessment`, `Security Concepts`, `Vulnerability Assessment`)
+  4. `DATABASE & TOOLS` (`PostgreSQL`, `PostGIS`, `SQLAlchemy`, `Docker`, `Git`, `GitHub`)
+  5. `AI & MACHINE LEARNING` (`Computer Vision`, `CNN / LSTM`, `Deep Learning`, `Machine Learning`, `Photogrammetry`)
+  6. `ENGINEERING TECHNOLOGY` (`AutoCAD`, `BIM`, `COLMAP`, `Reality Capture`)
+- [ ] Upgrade `src/sections/SkillsSection.tsx` with interactive technology cards/groups, icons, subtle hover animations, and configurable optional proficiency indicators (without inventing ratings)
+- [ ] Update `MarqueeSection.tsx` if needed to reflect the reorganized categories cleanly
+
+### Phase D — Project Showcase `[PENDING]`
+- [ ] Extend `Project` data schema (`problemStatement`, `solution`, `contribution`, `technologies`, `screenshots`, `repository`, `demo`, `status`) in `src/data/portfolio.ts`
+- [ ] Verify and refine all 5 candidate projects against READMEs and actual scope:
+  - `01 — NAAM` (verified from `MENB2004/Naam`: Kerala LSGD environmental reporting, Malayalam & English i18n, 4 portals, React/FastAPI/PostgreSQL/PostGIS, live demo `https://naam-duk.vercel.app`)
+  - `02 — VAAKYASIGN` (verified from `MENB2004/Vaakyasign`: `msl-app/` + `backend/`, Avatar Viewer & Video-to-Text translation)
+  - `03 — PASSWORD MUTATION ANALYZER` (verified from `MENB2004/Password_mutation`: MVS, Laplace-smoothed empirical probability, Password Security Index `PSI`, Dropbox `zxcvbn` comparison, Python & Streamlit)
+  - `04 — REALITYBIM` (Scan-to-BIM, smartphone photogrammetry, COLMAP, AutoCAD, BIM — keep repository omitted since no public repo exists)
+  - `05 — AQUAGUARD` (Community water pollution initiative — accurately scoped, no IoT claims, no fabricated repository URL)
+- [ ] Upgrade `src/sections/ProjectsSection.tsx` & modal dialog to clearly present problem statement, solution, personal contribution, technologies, visual preview/placeholder with proper aspect ratio & fallback, status, GitHub link, and live demo link
+
+### Phase E — GitHub Integration `[PENDING]`
+- [ ] Implement server-side cached GitHub API endpoint (`/api/github` in `server/github.mjs`) wired into both `vite.config.ts` (dev/preview) and `server/start.mjs` (production), with response caching and rate-limit/offline error handling
+- [ ] Add resilient fallback metadata/caching so static builds degrade cleanly without exposing tokens or fabricating stats
+- [ ] Build `src/sections/GitHubSection.tsx` showing:
+  - GitHub profile card (`MENB2004` — Nived B, avatar, bio/handle, public repo count from API, direct profile link)
+  - Highlighted public repositories from `MENB2004` (name, primary language, description, stars/forks, updated date, direct repo link)
+  - Loading skeleton, empty state, and rate-limit/error fallback states
+  - `View All Repositories` CTA (`https://github.com/MENB2004?tab=repositories`)
+
+### Phase F — Experience, Education, Security Minded & Beyond Code `[PENDING]`
+- [ ] Make Experience entries cleanly support configurable `date`, `organization`, and `description` fields without inventing employers or dates
+- [ ] Make Education entries cleanly support configurable `department`, `relevantCoursework`, and `certifications` fields (`M.Tech Cybersecurity`, Digital University Kerala; `B.Tech Computer Science`, Sree Buddha College of Engineering)
+- [ ] Build dedicated **`SECURITY MINDED.`** section (`src/sections/SecuritySection.tsx`) showcasing password security research (MVS/PSI/entropy), secure API & application design, authentication/authorization concepts, vulnerability assessment learning, and an interactive/dark-themed secure development workflow visual (without claiming unverified pentest certs/experience)
+- [ ] Ensure `Beyond Code` includes technology exploration, gaming, anime, creative experimentation, and learning new technologies
+
+### Phase G — Interactive Features & Contact `[PENDING]`
+- [ ] Implement interactive terminal modal/drawer (`help`, `about`, `skills`, `projects`, `github`, `contact`, plus `clear`/`resume`) accessible via floating trigger / `Ctrl+K` / keyboard shortcut
+- [ ] Implement `Ctrl+K` (`Cmd+K`) quick navigation & command palette (jump to sections, open project details, open terminal, copy email, view/download résumé, open external links)
+- [ ] Update Contact section heading to `LET'S BUILD SOMETHING SECURE AND MEANINGFUL.`
+- [ ] Verify copy email, GitHub/LinkedIn/Instagram links, real PDF résumé view/download (`/resume/Nived_B_Resume.pdf`), contact form validation, and success/error states
+- [ ] Include consistent footer / branding metadata
+
+### Phase H — Responsiveness, Performance, SEO & Final Verification `[PENDING]`
+- [ ] Audit responsive layouts across Desktop, Laptop, Tablet, and Mobile (zero horizontal overflow, typography scaling, avatar spacing, touch targets, keyboard accessibility, reduced-motion support)
+- [ ] Verify SEO & Open Graph tags, `favicon.png`, `404.html`, image lazy loading, caching headers
+- [ ] Run `npm run lint`, `npm run build` (`tsc && vite build`), and verify production preview/server behavior
+- [ ] Remove completed phase file (`PHASE-H.md`) and update `TASKS.md` with final verified status

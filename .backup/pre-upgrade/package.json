@@ -1,0 +1,30 @@
+{
+  "name": "nived-b-3d-creator-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "lint": "oxlint --deny-warnings src server vite.config.ts",
+    "build": "tsc && vite build",
+    "start": "node server/start.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "framer-motion": "^12.38.0",
+    "lucide-react": "^0.344.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "autoprefixer": "^10.4.18",
+    "oxlint": "^1.97.0",
+    "postcss": "^8.4.35",
+    "tailwindcss": "^3.4.1",
+    "typescript": "^5.5.3",
+    "vite": "^8.4.2"
+  }
+}
