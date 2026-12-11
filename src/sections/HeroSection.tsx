@@ -21,7 +21,8 @@ export default function HeroSection() {
       </div>
       <FadeIn delay={0.37} y={16} className="hero-actions">
         <ContactButton />
-        <a className="work-link" href="#projects">View my work <ArrowUpRight size={17} /></a>
+        <a className="work-link" href="#projects">View my work <ArrowUpRight size={17} aria-hidden="true" /></a>
+        {profile.resumePdf && <a className="work-link" href={profile.resumePdf} target="_blank" rel="noreferrer">View résumé <ArrowUpRight size={17} aria-hidden="true" /></a>}
       </FadeIn>
     </div>
     <div className="hero-footer frame"><a href="#about" className="scroll-link"><span><ArrowDown size={14} /></span> Scroll to explore</a></div>

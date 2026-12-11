@@ -26,7 +26,7 @@ export default function ContactSection() {
         <p className="copy-status" role="status">{copy}</p>
         <div className="social-links">
           {socials.map(({ label, href, Icon }) => href && <a key={label} href={href} target="_blank" rel="noreferrer"><Icon size={17} />{label}<ArrowUpRight size={13} /></a>)}
-          {profile.resumePdf && <a href={profile.resumePdf} download><Download size={17} /> Download résumé</a>}
+          {profile.resumePdf && <a href={profile.resumePdf} download="Nived_B_Resume.pdf"><Download size={17} aria-hidden="true" /> Download résumé</a>}
         </div>
       </div><ContactForm /></div>
     </div>

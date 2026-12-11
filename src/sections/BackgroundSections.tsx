@@ -6,9 +6,14 @@ export function ExperienceSection() {
   return <section id="experience" aria-labelledby="experience-title" className="background-section section-space">
     <div className="frame experience-layout">
       <FadeIn><h2 id="experience-title" className="display-heading hero-heading">Experience</h2></FadeIn>
-      <ol className="timeline">{experience.map(item => <li key={item.title}>
-        <FadeIn y={15}><p className="small-label">{[item.kind, item.organization, item.date].filter(Boolean).join(' · ')}</p><h3>{item.title}</h3></FadeIn>
-      </li>)}</ol>
+      <div>
+        <ol className="timeline">{experience.map(item => <li key={item.title}>
+          <FadeIn y={15}><p className="small-label">{[item.kind, item.organization, item.date].filter(Boolean).join(' · ')}</p><h3>{item.title}</h3></FadeIn>
+        </li>)}</ol>
+        {profile.resumePdf && <a className="inline-link mt-5" href={profile.resumePdf} target="_blank" rel="noreferrer">
+          View résumé <ArrowUpRight size={16} aria-hidden="true" />
+        </a>}
+      </div>
     </div>
   </section>;
 }

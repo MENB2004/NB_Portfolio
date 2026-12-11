@@ -15,7 +15,7 @@ export const profile = {
   github: 'https://github.com/MENB2004',
   linkedin: 'https://www.linkedin.com/in/nived-b-9bb47b27b',
   instagram: 'https://www.instagram.com/__mr__nb__2k4__',
-  resumePdf: '',
+  resumePdf: '/resume/Nived_B_Resume.pdf',
   contactEndpoint: '/api/contact',
   siteUrl: '',
 };
