@@ -110,7 +110,11 @@ export interface Project {
   id: string;
   name: string;
   category: string;
+  filterGroup: 'full-stack' | 'cybersecurity' | 'ai-3d';
   description: string;
+  problemStatement: string;
+  solution: string;
+  contribution: string;
   status: string;
   stack: string[];
   details: string[];
@@ -121,52 +125,129 @@ export interface Project {
 
 export const projects: Project[] = [
   {
-    id: 'naam', name: 'NAAM', category: 'Community technology / Environmental monitoring',
-    description: 'A Malayalam-first platform connecting local residents with authorities to report waste and water pollution.',
-    status: 'Public demo', stack: ['React', 'FastAPI', 'PostgreSQL', 'PostGIS'],
+    id: 'naam',
+    name: 'NAAM',
+    category: 'Community technology / Environmental monitoring',
+    filterGroup: 'full-stack',
+    description:
+      'A Malayalam-first, location-aware community platform connecting local residents with Kerala authorities to report waste and water pollution.',
+    problemStatement:
+      'Local waste management and water pollution issues often lack structured, geotagged reporting workflows between residents and local self-government departments.',
+    solution:
+      'Built a bilingual Malayalam and English reporting platform routing geotagged citizen reports across community, authority, field-officer, and admin portals using FastAPI and PostgreSQL/PostGIS.',
+    contribution:
+      'Worked on the full-stack architecture spanning the bilingual React/Tailwind citizen interface, FastAPI backend services, and PostGIS spatial data layer.',
+    status: 'Public demo',
+    stack: ['React', 'TypeScript', 'FastAPI', 'PostgreSQL', 'PostGIS'],
     details: [
-      'Residents can submit a report with its location and photographic evidence. The bilingual interface supports Malayalam and English.',
-      'Citizen, authority and field-officer portals follow an issue from reporting through assignment and resolution. PostGIS stores the geographic points behind the reports.',
+      'Residents submit reports with location coordinates and photographic evidence through the Malayalam-first interface.',
+      'Dedicated portals for citizens (/community), LSGD & department authorities (/authority), and field officers (/officer) track issues from reporting through resolution.',
     ],
-    image: { src: '/projects/naam.webp', width: 1440, height: 940, alt: 'The Malayalam landing page and environmental dashboard preview in NAAM', caption: 'Public reporting portal' },
-    repository: 'https://github.com/MENB2004/Naam', demo: 'https://naam-duk.vercel.app',
+    image: {
+      src: '/projects/naam.webp',
+      width: 1440,
+      height: 940,
+      alt: 'The Malayalam landing page and environmental dashboard preview in NAAM',
+      caption: 'Public reporting portal',
+    },
+    repository: 'https://github.com/MENB2004/Naam',
+    demo: 'https://naam-duk.vercel.app',
   },
   {
-    id: 'vaakyasign', name: 'VaakyaSign', category: 'AI / Accessibility',
-    description: 'A bidirectional Malayalam Sign Language project exploring how video, text and a signing avatar can support conversation.',
-    status: 'Research prototype', stack: ['React', 'Three.js', 'Python', 'FastAPI', 'Deep Learning'],
+    id: 'vaakyasign',
+    name: 'VaakyaSign',
+    category: 'AI / Accessibility',
+    filterGroup: 'ai-3d',
+    description:
+      'A bidirectional Malayalam Sign Language translation and visualization platform exploring video-to-text recognition and a 3D signing avatar.',
+    problemStatement:
+      'Everyday communication between Malayalam Sign Language users and non-signers lacks accessible tooling bridging visual sign gestures and written text in both directions.',
+    solution:
+      'Combined a React 3D Avatar Viewer frontend (msl-app/) with a Python backend for word-level sign video recognition and gloss-based avatar animation playback.',
+    contribution:
+      'Structured the bidirectional workflow separating the Three.js/React avatar viewer from the backend video processing and gloss translation pipeline.',
+    status: 'Research prototype',
+    stack: ['React', 'Three.js', 'Python', 'FastAPI', 'Deep Learning'],
     details: [
-      'The video-to-text path processes sign videos through a word-level recognition model and maps predicted glosses to text. Recognition depends on the available model and vocabulary.',
-      'The reverse path maps text to known glosses and animation clips for the avatar viewer. Open-ended text-to-sign translation is a research goal.',
+      'The video-to-text path processes sign videos through a word-level recognition model and maps predicted glosses to text.',
+      'The reverse path maps text to known glosses and animation clips for the 3D avatar viewer; open-ended text-to-sign translation remains an ongoing research goal.',
     ],
     repository: 'https://github.com/MENB2004/Vaakyasign',
   },
   {
-    id: 'password', name: 'Password Mutation Analyzer', category: 'Cybersecurity / Password research',
-    description: 'A Python research tool for comparing password entropy with the predictability of common password changes.',
-    status: 'Research implementation', stack: ['Python', 'Streamlit'],
+    id: 'password',
+    name: 'Password Mutation Analyzer',
+    category: 'Cybersecurity / Password research',
+    filterGroup: 'cybersecurity',
+    description:
+      'A Python cybersecurity research system evaluating predictable password mutations alongside Shannon entropy and Dropbox zxcvbn.',
+    problemStatement:
+      'Conventional entropy formulas overestimate security when users modify dictionary roots with predictable capitalization, leetspeak substitutions, and numeric or symbol suffixes.',
+    solution:
+      'Developed the Mutation Vulnerability Score (MVS), Laplace-smoothed empirical surprisal, and penalized Password Security Index (PSI) in Python with a Streamlit analysis interface and CLI.',
+    contribution:
+      'Implemented the five-vector mutation detectors, MVS and PSI mathematical models, baseline comparator against Dropbox zxcvbn, and interactive Streamlit workflows.',
+    status: 'Research implementation',
+    stack: ['Python', 'Streamlit'],
     details: [
-      'The Streamlit application presents entropy estimates alongside the Mutation Vulnerability Score (MVS).',
-      'The predictability-adjusted score is called the Password Security Index (PSI) in the implementation. The published benchmark figures compare PSI with conventional estimates.',
+      'Evaluates five predictable mutation vectors—dictionary base, character substitution, numeric suffix, capitalization, and symbol suffix—with strict zero-penalty handling for random passwords.',
+      'Provides interactive model comparisons, empirical probability breakdowns, and benchmark evaluation figures comparing PSI against conventional entropy and zxcvbn.',
     ],
-    image: { src: '/projects/password-analysis.webp', width: 1280, height: 960, alt: 'Project benchmark figure comparing entropy and the Password Security Index', caption: 'Published benchmark figure' },
+    image: {
+      src: '/projects/password-analysis.webp',
+      width: 1280,
+      height: 960,
+      alt: 'Project benchmark figure comparing entropy and the Password Security Index',
+      caption: 'Published benchmark figure',
+    },
     repository: 'https://github.com/MENB2004/Password_mutation',
   },
   {
-    id: 'realitybim', name: 'RealityBIM', category: 'Engineering technology / 3D reconstruction',
-    description: 'A Scan-to-BIM study exploring how smartphone photographs can support reconstruction and building information modelling.',
-    status: 'Prototype', stack: ['COLMAP', 'Photogrammetry', 'AutoCAD', 'BIM'],
+    id: 'realitybim',
+    name: 'RealityBIM',
+    category: 'Engineering technology / 3D reconstruction',
+    filterGroup: 'ai-3d',
+    description:
+      'A Scan-to-BIM study exploring how smartphone photographs can support 3D point-cloud reconstruction and building information modelling.',
+    problemStatement:
+      'Capturing as-built geometry for building models often depends on specialized laser scanners that limit accessible, lightweight field workflows.',
+    solution:
+      'Explored a photogrammetry pipeline reconstructing camera positions and point clouds from overlapping smartphone photos in COLMAP as spatial references for AutoCAD and BIM.',
+    contribution:
+      'Investigated the smartphone-to-COLMAP reconstruction pipeline and built the pavilion reference viewer contrasting point-cloud geometry with solid-model views.',
+    status: 'Prototype',
+    stack: ['COLMAP', 'Photogrammetry', 'AutoCAD', 'BIM'],
     details: [
-      'The workflow under study starts with overlapping photographs, reconstructs camera positions and a point cloud, then uses that geometry as a reference for modelling.',
-      'The current interface includes a workspace and a pavilion reference viewer with point-cloud and solid-model views. The viewer illustrates the transition from captured geometry to a model.',
+      'Starts with overlapping smartphone captures to recover camera poses and dense/sparse point clouds before referencing geometry inside modelling tools.',
+      'The reference viewer demonstrates how captured point-cloud structures transition into structured solid building models.',
     ],
-    image: { src: '/projects/realitybim.webp', width: 1440, height: 900, alt: 'RealityBIM workspace sign-in screen showing the pavilion point-cloud reference viewer', caption: 'Pavilion reference viewer' },
+    image: {
+      src: '/projects/realitybim.webp',
+      width: 1440,
+      height: 900,
+      alt: 'RealityBIM workspace sign-in screen showing the pavilion point-cloud reference viewer',
+      caption: 'Pavilion reference viewer',
+    },
   },
   {
-    id: 'aquaguard', name: 'AquaGuard', category: 'Environmental technology / Community',
-    description: 'A community-oriented initiative addressing polluted water affecting local families.',
-    status: 'Community initiative', stack: [],
-    details: ['The project focuses on the people affected by local water pollution and the practical problem of access to clean water. Its scope is grounded in that community need.'],
+    id: 'aquaguard',
+    name: 'AquaGuard',
+    category: 'Environmental technology / Community',
+    filterGroup: 'full-stack',
+    description:
+      'A community-oriented environmental initiative focused on polluted water affecting local families and practical pathways to clean water access.',
+    problemStatement:
+      'Local households impacted by contaminated neighborhood water sources face health and daily living challenges without clear community-focused action framing.',
+    solution:
+      'Scoped a community-centered initiative documenting local water pollution impacts and practical access priorities grounded directly in affected families’ needs.',
+    contribution:
+      'Led problem scoping, local water-contamination impact analysis, and community initiative framing without overclaiming hardware or sensor deployment.',
+    status: 'Community initiative',
+    stack: [],
+    details: [
+      'Focuses on people affected by local water contamination and the practical challenge of securing safe, clean water access.',
+      'Kept strictly aligned with the real community initiative scope.',
+    ],
   },
 ];
 

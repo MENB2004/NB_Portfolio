@@ -15,7 +15,7 @@
 | **Phase A** | Inspect existing project & prepare backup | **Completed** | Removed after completion |
 | **Phase B** | Fix image/asset checks, navigation & hero upgrade | **Completed** | Removed after completion |
 | **Phase C** | Update About & Skills sections | **Completed** | Removed after completion |
-| **Phase D** | Implement detailed Project Showcase (README-verified) | Pending | `phase/PHASE-D.md` |
+| **Phase D** | Implement detailed Project Showcase (README-verified) | **Completed** | Removed after completion |
 | **Phase E** | Add live/cached GitHub integration (`MENB2004`) | Pending | `phase/PHASE-E.md` |
 | **Phase F** | Update Experience, Education, Beyond Code & add Security Minded | Pending | `phase/PHASE-F.md` |
 | **Phase G** | Implement Interactive Terminal, `Ctrl+K` Palette & Contact updates | Pending | `phase/PHASE-G.md` |
@@ -56,15 +56,15 @@
 - [x] Upgrade `src/sections/SkillsSection.tsx` with interactive technology cards/groups, icons, subtle hover animations, category filter controls, and configurable optional proficiency indicators (without inventing ratings)
 - [x] Update `MarqueeSection.tsx` to surface technologies across all 6 categories cleanly
 
-### Phase D — Project Showcase `[PENDING]`
-- [ ] Extend `Project` data schema (`problemStatement`, `solution`, `contribution`, `technologies`, `screenshots`, `repository`, `demo`, `status`) in `src/data/portfolio.ts`
-- [ ] Verify and refine all 5 candidate projects against READMEs and actual scope:
-  - `01 — NAAM` (verified from `MENB2004/Naam`: Kerala LSGD environmental reporting, Malayalam & English i18n, 4 portals, React/FastAPI/PostgreSQL/PostGIS, live demo `https://naam-duk.vercel.app`)
+### Phase D — Project Showcase `[COMPLETED]`
+- [x] Extend `Project` data schema (`filterGroup`, `problemStatement`, `solution`, `contribution`, `stack`, `image`, `repository`, `demo`, `status`) in `src/data/portfolio.ts`
+- [x] Verify and refine all 5 candidate projects against READMEs and actual scope:
+  - `01 — NAAM` (verified from `MENB2004/Naam`: Kerala LSGD environmental reporting, Malayalam & English i18n, 4 portals, React/TypeScript/FastAPI/PostgreSQL/PostGIS, live demo `https://naam-duk.vercel.app`)
   - `02 — VAAKYASIGN` (verified from `MENB2004/Vaakyasign`: `msl-app/` + `backend/`, Avatar Viewer & Video-to-Text translation)
   - `03 — PASSWORD MUTATION ANALYZER` (verified from `MENB2004/Password_mutation`: MVS, Laplace-smoothed empirical probability, Password Security Index `PSI`, Dropbox `zxcvbn` comparison, Python & Streamlit)
-  - `04 — REALITYBIM` (Scan-to-BIM, smartphone photogrammetry, COLMAP, AutoCAD, BIM — keep repository omitted since no public repo exists)
+  - `04 — REALITYBIM` (Scan-to-BIM, smartphone photogrammetry, COLMAP, AutoCAD, BIM — repository omitted since no public repo exists)
   - `05 — AQUAGUARD` (Community water pollution initiative — accurately scoped, no IoT claims, no fabricated repository URL)
-- [ ] Upgrade `src/sections/ProjectsSection.tsx` & modal dialog to clearly present problem statement, solution, personal contribution, technologies, visual preview/placeholder with proper aspect ratio & fallback, status, GitHub link, and live demo link
+- [x] Upgrade `src/sections/ProjectsSection.tsx` & modal dialog with domain filters, card problem/contribution summaries, structured modal blocks (`Problem Statement`, `Solution`, `My Contribution`, `Implementation Notes`), and enhanced architecture diagram cards for `VaakyaSign` & `AquaGuard`
 
 ### Phase E — GitHub Integration `[PENDING]`
 - [ ] Implement server-side cached GitHub API endpoint (`/api/github` in `server/github.mjs`) wired into both `vite.config.ts` (dev/preview) and `server/start.mjs` (production), with response caching and rate-limit/offline error handling
