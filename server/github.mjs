@@ -26,6 +26,14 @@ function reply(response, status, data, extraHeaders = {}) {
   response.end(JSON.stringify(data));
 }
 
+function buildCacheControl(baseStale, contribAvailable, contribStale) {
+  if (!contribAvailable) return 'no-store';
+  if (baseStale || contribStale) {
+    return 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600';
+  }
+  return 'public, max-age=300, s-maxage=1200, stale-while-revalidate=86400';
+}
+
 function clampInt(raw, min, max, fallback) {
   const num = Number.parseInt(String(raw ?? ''), 10);
   if (Number.isNaN(num)) return fallback;
@@ -129,10 +137,9 @@ function buildWeeksFromDays(days) {
 
 function parseTooltipCount(text) {
   const clean = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!clean || /^no\b/i.test(clean)) return 0;
+  if (/^no contributions?\b/i.test(clean)) return 0;
   const match = clean.match(/([\d,]+)\s+contribution/i);
-  if (!match) return 0;
-  return Number.parseInt(match[1].replace(/,/g, ''), 10) || 0;
+  return match ? Number.parseInt(match[1].replace(/,/g, ''), 10) : undefined;
 }
 
 function parseGitHubContributionHtml(html, year) {
@@ -150,7 +157,8 @@ function parseGitHubContributionHtml(html, year) {
     const levelMatch = attrs.match(/\bdata-level="([0-4])"/);
     const level = levelMatch ? Number(levelMatch[1]) : 0;
     const id = idMatch ? idMatch[1] : '';
-    const count = id && tooltipCounts.has(id) ? tooltipCounts.get(id) : 0;
+    const count = tooltipCounts.get(id);
+    if (count === undefined) throw new Error('Daily contribution counts are unavailable from GitHub.');
     days.push({
       date: dateMatch[1],
       count,
@@ -370,7 +378,7 @@ export async function githubMiddleware(request, response, next) {
   if (request.method === 'HEAD') {
     response.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': 'public, max-age=300, s-maxage=1200',
     }).end();
     return;
   }
@@ -385,8 +393,9 @@ export async function githubMiddleware(request, response, next) {
 
   if (baseResult.status === 'fulfilled') {
     const base = baseResult.value;
+    const expectedYear = base.availableYears.includes(rawYear) ? rawYear : 'last';
     const contributions =
-      earlyContribResult.status === 'fulfilled' && base.availableYears.includes(earlyContribResult.value.year)
+      earlyContribResult.status === 'fulfilled' && earlyContribResult.value.year === expectedYear
         ? { ...earlyContribResult.value, availableYears: base.availableYears }
         : await getContributions(rawYear, base.availableYears);
 
@@ -400,7 +409,9 @@ export async function githubMiddleware(request, response, next) {
         source: base.source,
         stale: base.stale,
       },
-      { 'Cache-Control': base.stale ? 'public, max-age=60' : 'public, max-age=300' },
+      {
+        'Cache-Control': buildCacheControl(base.stale, contributions.available, contributions.stale),
+      },
     );
   }
 
@@ -420,7 +431,7 @@ export async function githubMiddleware(request, response, next) {
         fetchedAt: new Date().toISOString(),
         source: earlyContribResult.value.source,
       },
-      { 'Cache-Control': 'public, max-age=120' },
+      { 'Cache-Control': 'public, max-age=120, s-maxage=300, stale-while-revalidate=3600' },
     );
   }
 

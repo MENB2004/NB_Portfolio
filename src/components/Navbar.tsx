@@ -14,14 +14,15 @@ export default function Navbar({ onOpenTerminal, onOpenPalette }: NavbarProps) {
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const sections = navigation.map(label => document.getElementById(label.toLowerCase()));
+    const ids = new Set<string>(navigation.map(label => label.toLowerCase()));
+    const sections = [...document.querySelectorAll<HTMLElement>('main section[id]')].filter(section => ids.has(section.id));
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const edge = (header.current?.offsetHeight ?? 0) + Math.min(120, innerHeight * 0.15);
+      const edge = (document.querySelector('.chapter-rail')?.getBoundingClientRect().bottom ?? header.current?.offsetHeight ?? 0) + Math.min(120, innerHeight * 0.15);
       let current = '';
       for (const section of sections) {
-        if (section && section.getBoundingClientRect().top <= edge) current = section.id;
+        if (section.getClientRects().length && !section.closest('details:not([open])') && section.getBoundingClientRect().top <= edge) current = section.id;
       }
       if (Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) current = 'contact';
       setActive(current);
@@ -66,6 +67,18 @@ export default function Navbar({ onOpenTerminal, onOpenPalette }: NavbarProps) {
               const id = label.toLowerCase();
               return <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined} className="nav-link" onClick={() => { setActive(id); setExpanded(false); }}>{label}</a>;
             })}
+            <div className="nav-mobile-extras">
+              <a href="#github" className="nav-link nav-mobile-link" onClick={() => setExpanded(false)}>GitHub</a>
+              <a href="#security" className="nav-link nav-mobile-link" onClick={() => setExpanded(false)}>Security</a>
+              <button
+                type="button"
+                className="nav-mobile-terminal"
+                onClick={() => { setExpanded(false); onOpenTerminal(); }}
+              >
+                <Terminal size={16} aria-hidden="true" />
+                Open Interactive Terminal
+              </button>
+            </div>
           </div>
           <div className="nav-tools">
             {!expanded && <a href="#games" className="nav-tool-btn nav-games-shortcut" aria-current={active === 'games' ? 'location' : undefined}>

@@ -88,3 +88,11 @@
 - [x] Update and verify SEO & Open Graph / Twitter metadata (`Nived B. — Cybersecurity & Software Developer`), `favicon.png`, `404.html`, image lazy loading, and caching headers
 - [x] Run `npm run lint` (`oxlint --deny-warnings src server vite.config.ts`) and `npm run build` (`tsc && vite build`), plus production HTTP server smoke checks (`server/start.mjs`)
 - [x] Remove completed `PHASE-H.md` and retain `TASKS.md` as the main completed task record
+
+---
+
+### Post-Redesign Audit & Updates `[15/15 Code Tasks Done · See phase/PORTFOLIO-UPDATES.md]`
+- [x] **Backend & Hosting:** Added serverless `api/contact.js` + shared `server/contact.mjs` validation, hardened `/api/github` Edge CDN headers (`s-maxage`) + 7-day `localStorage` fallback, added `tests/api.test.mjs`, and configured `profile.siteUrl` canonical/OG metadata (`https://its-me-nb.vercel.app`)
+- [x] **Frontend UI & UX:** Unfolded hidden `<details>` sections into page flow, relocated `ChapterIndicator` below `HeroSection`, added mobile drawer shortcuts (`GitHub`, `Security`, `Terminal`), improved portrait idle breathing & Contact companion feedback, activated `[data-cursor]` labels, added `.case-card:hover` feedback, improved Skill Map mobile accordion & desktop hover-intent, and added `experience`/`education`/`security`/`open <project>` terminal commands
+- [x] **Performance & Cleanup:** Replaced GSAP with Framer Motion in `SkillsSection.tsx`, uninstalled `three`/`@types/three`/`@react-three/fiber`/`gsap` (`23` packages), renamed `PortraitScene3D.tsx` to `PortraitStage.tsx`, lazy-loaded modals in `App.tsx`, pruned dead CSS & unused `cluster.webp`/`moon.webp`, refreshed `public/social-card.jpg`, and removed stale `.backup/`
+- [ ] **External/User Assets (`4` remaining in `phase/PORTFOLIO-UPDATES.md`):** Configure Vercel env vars (`GITHUB_TOKEN` + contact provider key), optional `experience` dates/`proficiency` tags, `24` portrait PNG frames, and mobile UI screenshots for SchoolBus / Smart Resume AI

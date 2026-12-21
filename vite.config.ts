@@ -1,13 +1,14 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { profile } from './src/data/portfolio.ts';
+import { storyMeta } from './src/data/story.ts';
 import { contactMiddleware } from './server/contact.mjs';
 import { githubMiddleware } from './server/github.mjs';
 
 export default defineConfig(({ mode }) => {
   const site = loadEnv(mode, '.', 'PORTFOLIO_').PORTFOLIO_SITE_URL || profile.siteUrl;
   const socialImage = site ? new URL('/social-card.jpg', site).href : '/social-card.jpg';
-  const title = `${profile.name} — ${profile.subtitle}`;
+  const title = `${storyMeta.concept} · ${profile.name} — ${profile.subtitle}`;
   return {
     plugins: [react(), {
       name: 'portfolio',
@@ -42,5 +43,19 @@ export default defineConfig(({ mode }) => {
         }
       } },
     }],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'motion-vendor',
+                test: /[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
   };
 });

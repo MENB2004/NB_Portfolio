@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUpRight, Check, Compass, Copy, Download, FileText, FolderGit2, Search, Terminal, X } from 'lucide-react';
-import { navigation, profile, projects } from '../data/portfolio';
+import { navigation, profile, projects, type Project } from '../data/portfolio';
 
 interface PaletteItem {
   id: string;
@@ -16,9 +16,10 @@ interface CommandPaletteProps {
   onClose: () => void;
   onNavigate: (hash: string) => void;
   onOpenTerminal: () => void;
+  onOpenProject: (project: Project) => void;
 }
 
-export default function CommandPalette({ open, onClose, onNavigate, onOpenTerminal }: CommandPaletteProps) {
+export default function CommandPalette({ open, onClose, onNavigate, onOpenTerminal, onOpenProject }: CommandPaletteProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -107,7 +108,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenTermin
       keywords: `${project.name} ${project.displayTitle ?? ''} ${project.context ?? ''} ${project.category} ${project.stack.join(' ')}`,
       run: () => {
         onClose();
-        onNavigate('#projects');
+        requestAnimationFrame(() => onOpenProject(project));
       },
     }));
 
@@ -187,7 +188,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenTermin
     ];
 
     return [...actionItems, ...sectionItems, ...projectItems];
-  }, [copied, onClose, onNavigate, onOpenTerminal]);
+  }, [copied, onClose, onNavigate, onOpenTerminal, onOpenProject]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

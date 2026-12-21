@@ -19,7 +19,7 @@ export default function BackToTop() {
           type="button"
           aria-label="Back to top"
           onClick={() => window.scrollTo({ top: 0 })}
-          className="fixed bottom-6 right-6 z-[70] flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#D7E2EA] bg-[#0C0C0C]/80 text-[#D7E2EA] backdrop-blur transition-colors hover:bg-[#D7E2EA] hover:text-[#0C0C0C]"
+          className="fixed bottom-[5.8rem] right-[1.35rem] z-[64] flex h-10 w-10 items-center justify-center rounded-full border border-[#6e7e8c]/60 bg-[#0d1018]/85 text-[#D7E2EA] backdrop-blur transition-colors hover:border-[#D7E2EA] hover:bg-[#D7E2EA] hover:text-[#0C0C0C]"
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.6 }}

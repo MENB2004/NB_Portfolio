@@ -64,6 +64,88 @@ function paint(ctx: CanvasRenderingContext2D, id: GameId) {
         rect(x,y,14,14,on ? green : '#554763'); rect(x+2,y+2,10,10,on ? '#6ddca1' : '#241d2b');
       }
       break;
+    case 'flappy':
+      rect(102,0,16,24,purple); rect(100,20,20,4,'#e9ddfa');
+      rect(102,52,16,28,purple); rect(100,52,20,4,'#e9ddfa');
+      rect(144,0,16,38,pink); rect(142,34,20,4,'#e9ddfa');
+      rect(144,64,16,16,pink);
+      rect(52,33,14,10,green); rect(66,37,4,3,pink); rect(62,35,2,2,'#0c1610');
+      rect(0,74,192,6,'#251e34'); rect(0,74,192,1,green);
+      break;
+    case 'dino':
+      rect(0,62,192,2,'#50446b');
+      rect(42,38,14,24,green); rect(51,41,2,2,'#0c1610');
+      rect(112,44,11,18,pink); rect(109,50,17,12,pink);
+      rect(146,24,18,7,purple); rect(143,21,5,3,'#e5d4ff'); rect(162,21,5,3,'#e5d4ff');
+      break;
+    case 'asteroids':
+      ctx.strokeStyle = purple; ctx.lineWidth = 1.6;
+      ctx.strokeRect(38,16,22,20);
+      ctx.strokeStyle = pink;
+      ctx.strokeRect(128,42,18,16);
+      ctx.strokeRect(142,14,12,12);
+      ctx.strokeStyle = green; ctx.beginPath(); ctx.moveTo(96,26); ctx.lineTo(86,52); ctx.lineTo(96,46); ctx.lineTo(106,52); ctx.closePath(); ctx.stroke();
+      rect(95,18,3,3,'#fff5b8');
+      break;
+    case 'catcher':
+      rect(60,18,3,11,green); rect(56,22,11,3,green);
+      rect(128,28,8,6,purple); rect(130,26,4,10,purple);
+      rect(94,14,10,10,pink);
+      rect(76,62,40,8,green); rect(79,63,34,3,'#0e2418');
+      break;
+    case 'frogger':
+      rect(0,4,192,12,'#163322'); rect(0,15,192,2,green);
+      rect(28,24,30,10,pink); rect(116,24,34,10,pink);
+      rect(64,40,38,10,purple); rect(142,40,28,10,purple);
+      rect(88,58,14,14,green); rect(91,61,2,2,'#0c1610'); rect(97,61,2,2,'#0c1610');
+      break;
+    case 'mines':
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        const x = 62 + c * 17, y = 8 + r * 17;
+        const flag = r === 1 && c === 2, open = r === 0 || (r === 1 && c < 2);
+        rect(x, y, 15, 15, open ? '#1d1826' : '#3a2f4d');
+        if (flag) { rect(x + 6, y + 3, 2, 9, '#e9ddfa'); rect(x + 8, y + 3, 5, 5, pink); }
+        else if (r === 1 && c === 1) { ctx.fillStyle = green; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillText('1', x + 7.5, y + 11.5); }
+      }
+      break;
+    case 'simon':
+      rect(62, 10, 32, 28, '#28a862');
+      rect(98, 10, 32, 28, '#c9438f');
+      rect(62, 42, 32, 28, '#8157d8');
+      rect(98, 42, 32, 28, '#d49a3a');
+      rect(87, 31, 18, 18, '#0c0a12');
+      break;
+    case 'whack':
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        const x = 58 + c * 26, y = 9 + r * 22;
+        rect(x, y, 22, 18, '#20192b');
+        if (r === 1 && c === 1) { rect(x + 5, y + 4, 12, 10, green); rect(x + 8, y + 7, 2, 2, '#0c1610'); rect(x + 12, y + 7, 2, 2, '#0c1610'); }
+        if (r === 0 && c === 2) { rect(x + 6, y + 4, 10, 10, pink); }
+      }
+      break;
+    case 'reaction':
+      ctx.strokeStyle = purple; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(96, 40, 24, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = pink;
+      ctx.beginPath(); ctx.arc(96, 40, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = green;
+      ctx.beginPath(); ctx.arc(96, 40, 6, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'cipher':
+      ['C','_','P','H','E','R'].forEach((ch, i) => {
+        const x = 36 + i * 21;
+        rect(x, 46, 15, 3, ch === '_' ? '#5c4d73' : green);
+        if (ch !== '_') { ctx.fillStyle = '#f3edfc'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.fillText(ch, x + 7.5, 41); }
+      });
+      break;
+    case 'connect4':
+      rect(44, 10, 104, 60, '#2a203b');
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+        const cx = 56 + c * 16, cy = 20 + r * 14;
+        const fill = (r === 3 && c < 3) || (r === 2 && c === 3) ? green : (r === 3 && c === 3) || (r === 2 && c === 2) ? pink : '#0c0a12';
+        ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
   }
 }
 

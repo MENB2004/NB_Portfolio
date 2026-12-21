@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -51,8 +51,9 @@ interface GitHubData {
   stale?: boolean;
 }
 
-const CLIENT_CACHE_PREFIX = `gh-cache-${profile.githubUsername}-v5`;
+const CLIENT_CACHE_PREFIX = `gh-cache-${profile.githubUsername}-v7`;
 const CLIENT_CACHE_TTL_MS = 15 * 60 * 1000;
+const CLIENT_STALE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
@@ -60,13 +61,17 @@ function getCacheKey(year: string) {
   return `${CLIENT_CACHE_PREFIX}:${year}`;
 }
 
-function readClientCache(year: string): GitHubData | null {
+function readClientCache(year: string, allowStale = false): GitHubData | null {
   try {
-    const raw = sessionStorage.getItem(getCacheKey(year));
+    const raw = localStorage.getItem(getCacheKey(year));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { savedAt: number; data: GitHubData };
-    if (Date.now() - parsed.savedAt > CLIENT_CACHE_TTL_MS) return null;
-    return parsed.data;
+    const age = Date.now() - parsed.savedAt;
+    if (age <= CLIENT_CACHE_TTL_MS) return parsed.data;
+    if (allowStale && age <= CLIENT_STALE_MAX_AGE_MS) {
+      return { ...parsed.data, stale: true };
+    }
+    return null;
   } catch {
     return null;
   }
@@ -74,7 +79,7 @@ function readClientCache(year: string): GitHubData | null {
 
 function writeClientCache(year: string, data: GitHubData) {
   try {
-    sessionStorage.setItem(getCacheKey(year), JSON.stringify({ savedAt: Date.now(), data }));
+    localStorage.setItem(getCacheKey(year), JSON.stringify({ savedAt: Date.now(), data }));
   } catch {
     // Ignore storage quota or private-mode restrictions.
   }
@@ -82,10 +87,10 @@ function writeClientCache(year: string, data: GitHubData) {
 
 function clearClientCache() {
   try {
-    for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
-      const k = sessionStorage.key(i);
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
       if (k && k.startsWith(CLIENT_CACHE_PREFIX)) {
-        sessionStorage.removeItem(k);
+        localStorage.removeItem(k);
       }
     }
   } catch {
@@ -127,7 +132,7 @@ async function fetchDirectPublicGitHub(signal: AbortSignal): Promise<GitHubData>
       weeks: [],
       source: 'static-fallback',
       available: false,
-      error: 'Contribution calendar requires the server endpoint (/api/github).',
+      error: 'The calendar service is unavailable. You can still view activity on GitHub.',
     },
     fetchedAt: new Date().toISOString(),
   };
@@ -143,7 +148,7 @@ interface FeedSnapshot {
   calendarError: string;
 }
 
-const initialLastCache = typeof sessionStorage !== 'undefined' ? readClientCache('last') : null;
+const initialLastCache = typeof localStorage !== 'undefined' ? readClientCache('last') : null;
 let feedState: FeedSnapshot = {
   year: 'last',
   data: initialLastCache,
@@ -154,7 +159,13 @@ let feedState: FeedSnapshot = {
 };
 
 const listeners = new Set<() => void>();
-let activeRequestKey: string | null = null;
+let activeRequest: { year: string; controller: AbortController } | null = null;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+const getSnapshot = () => feedState;
 
 function notify() {
   for (const listener of listeners) {
@@ -163,6 +174,9 @@ function notify() {
 }
 
 async function fetchFeed(year: string, forceRefresh = false) {
+  if (!forceRefresh && activeRequest?.year === year) return;
+  activeRequest?.controller.abort();
+  activeRequest = null;
   if (!forceRefresh) {
     const cached = readClientCache(year);
     if (cached) {
@@ -181,9 +195,8 @@ async function fetchFeed(year: string, forceRefresh = false) {
     clearClientCache();
   }
 
-  const reqKey = `${year}:${forceRefresh ? Date.now() : 'cached'}`;
-  if (activeRequestKey === reqKey) return;
-  activeRequestKey = reqKey;
+  const controller = new AbortController();
+  activeRequest = { year, controller };
 
   const hasExistingData = Boolean(feedState.data);
   feedState = {
@@ -196,7 +209,7 @@ async function fetchFeed(year: string, forceRefresh = false) {
   };
   notify();
 
-  const controller = new AbortController();
+  const staleCache = readClientCache(year, true);
   try {
     const params = new URLSearchParams({ year });
     const res = await fetch(`${profile.githubEndpoint}?${params.toString()}`, {
@@ -215,27 +228,34 @@ async function fetchFeed(year: string, forceRefresh = false) {
       resolved = await fetchDirectPublicGitHub(controller.signal);
     }
 
-    if (resolved.profile) {
-      writeClientCache(year, resolved);
-    } else if (feedState.data?.profile) {
-      // Preserve previously fetched profile metrics if REST API rate-limited during a year switch.
-      resolved = { ...resolved, profile: feedState.data.profile, profileError: undefined };
+    if (controller.signal.aborted) return;
+    if (resolved.profile && resolved.contributions.available) {
+      writeClientCache(resolved.contributions.year, resolved);
+    } else if (!resolved.profile && (feedState.data?.profile || staleCache?.profile)) {
+      resolved = { ...resolved, profile: feedState.data?.profile ?? staleCache?.profile ?? null, profileError: undefined };
     }
-    if (feedState.year === year || forceRefresh) {
+    feedState = {
+      year: resolved.contributions.year,
+      data: resolved,
+      status: 'ready',
+      updatingCalendar: false,
+      errorMsg: '',
+      calendarError: '',
+    };
+    notify();
+  } catch (err) {
+    if (controller.signal.aborted) return;
+    const msg = (err as Error).message || 'Unable to load GitHub data right now.';
+    if (staleCache && (!feedState.data || forceRefresh === false)) {
       feedState = {
-        year,
-        data: resolved,
+        year: staleCache.contributions.year,
+        data: staleCache,
         status: 'ready',
         updatingCalendar: false,
         errorMsg: '',
         calendarError: '',
       };
-      notify();
-    }
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') return;
-    const msg = (err as Error).message || 'Unable to load GitHub data right now.';
-    if (feedState.data) {
+    } else if (feedState.data) {
       feedState = {
         ...feedState,
         year: feedState.data.contributions.year || 'last',
@@ -247,24 +267,15 @@ async function fetchFeed(year: string, forceRefresh = false) {
     }
     notify();
   } finally {
-    if (activeRequestKey === reqKey) {
-      activeRequestKey = null;
-    }
+    if (activeRequest?.controller === controller) activeRequest = null;
   }
 }
 
 function useGitHubFeed() {
-  const [snapshot, setSnapshot] = useState<FeedSnapshot>(feedState);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot);
 
   useEffect(() => {
-    const sync = () => setSnapshot({ ...feedState });
-    listeners.add(sync);
-    if (!feedState.data && !activeRequestKey) {
-      void fetchFeed(feedState.year);
-    }
-    return () => {
-      listeners.delete(sync);
-    };
+    if (feedState.status === 'loading' && !activeRequest) void fetchFeed(feedState.year);
   }, []);
 
   const selectYear = useCallback((year: string) => {
@@ -279,16 +290,15 @@ function useGitHubFeed() {
   return { ...snapshot, selectYear, retry };
 }
 
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+});
+
 function formatHeatmapTooltip(day: ContributionDay) {
   const date = new Date(`${day.date}T00:00:00Z`);
   const formatted = Number.isNaN(date.getTime())
     ? day.date
-    : date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC',
-      });
+    : dateFormatter.format(date);
   if (day.count === 0) return `No contributions on ${formatted}`;
   return `${day.count} contribution${day.count === 1 ? '' : 's'} on ${formatted}`;
 }
@@ -318,15 +328,15 @@ export function GitHubProfileSection() {
   const { data, status, errorMsg, retry } = useGitHubFeed();
 
   return (
-    <section id="github" aria-labelledby="github-title" className="github-section section-space">
+    <section id="github" aria-labelledby="github-title" className="github-section section-space" data-chapter="04">
       <div className="frame github-profile-band">
         <div className="github-profile-intro">
           <FadeIn>
-            <p className="small-label">GitHub Profile</p>
-            <h2 id="github-title" className="display-heading hero-heading">GitHub</h2>
+            <p className="chapter-eyebrow github-chapter-eyebrow">Chapter 04 · GitHub</p>
+            <h2 id="github-title" className="display-heading hero-heading">Behind the Systems</h2>
           </FadeIn>
           <p className="body-copy">
-            Open-source repositories, technical prototypes, and development record published under @{profile.githubUsername}.
+            A project page shows what I built. My GitHub calendar shows the days I came back to work on it.
           </p>
           <a
             className="primary-action"
@@ -421,9 +431,25 @@ export function ContributionActivitySection() {
 
   const weeks = useMemo(() => data?.contributions?.weeks ?? [], [data?.contributions?.weeks]);
   const monthLabels = useMemo(() => computeMonthLabels(weeks), [weeks]);
+  const days = useMemo(() => weeks.flatMap(week => week.days.filter((day): day is ContributionDay => day !== null)), [weeks]);
+  const [focusDate, setFocusDate] = useState('');
+  const tabDate = days.some(day => day.date === focusDate) ? focusDate : days[0]?.date;
+
+  function navigateDays(event: KeyboardEvent<HTMLDivElement>) {
+    const date = (event.target as HTMLElement).dataset.date;
+    if (!date) return;
+    const index = days.findIndex(day => day.date === date);
+    const offsets: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7, Home: -index, End: days.length - 1 - index };
+    if (event.key === 'Escape') { setActiveDay(null); return; }
+    if (!(event.key in offsets)) return;
+    event.preventDefault();
+    const next = days[Math.max(0, Math.min(days.length - 1, index + offsets[event.key]))];
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-date="${next.date}"]`)?.focus();
+  }
 
   const handleYearChange = (year: string) => {
     setActiveDay(null);
+    setFocusDate('');
     selectYear(year);
   };
 
@@ -471,7 +497,7 @@ export function ContributionActivitySection() {
                 <h3 className="contrib-title">
                   {data.contributions.available
                     ? data.contributions.label
-                    : 'Contribution calendar unavailable in static mode'}
+                    : 'Contribution calendar unavailable'}
                 </h3>
 
                 {data.contributions.availableYears.length > 1 && (
@@ -491,13 +517,25 @@ export function ContributionActivitySection() {
                 )}
               </div>
 
+              {updatingCalendar && <p className="contrib-error-note" role="status">Loading activity for {selectedYear === 'last' ? 'the last year' : selectedYear}…</p>}
               {calendarError && (
                 <p className="contrib-error-note" role="status">{calendarError}</p>
+              )}
+              {!calendarError && !updatingCalendar && (data.stale || data.contributions.stale) && data.contributions.available && (
+                <p className="contrib-stale-note" role="status">
+                  Showing cached GitHub snapshot
+                  {data.fetchedAt && !Number.isNaN(new Date(data.fetchedAt).getTime())
+                    ? ` from ${dateFormatter.format(new Date(data.fetchedAt))}`
+                    : ''}
+                  .{' '}
+                  <button type="button" className="contrib-refresh-link" onClick={retry}>Refresh</button>
+                </p>
               )}
 
               {!data.contributions.available ? (
                 <div className="github-empty-state">
                   <p>{data.contributions.error || 'Contribution history is currently unavailable.'}</p>
+                  <button className="detail-link" type="button" onClick={retry}><RefreshCw size={15} aria-hidden="true" /> Retry</button>
                   <a className="inline-link" href={data.profile?.htmlUrl || profile.github} target="_blank" rel="noreferrer">
                     View contributions on GitHub <ArrowUpRight size={15} aria-hidden="true" />
                   </a>
@@ -532,12 +570,13 @@ export function ContributionActivitySection() {
 
                         <div
                           className="contrib-weeks"
-                          role="grid"
+                          role="group"
+                          onKeyDown={navigateDays}
                           aria-label={data.contributions.label}
                           onMouseLeave={() => setActiveDay(null)}
                         >
                           {weeks.map((week, weekIdx) => (
-                            <div key={weekIdx} className="contrib-week-col" role="row">
+                            <div key={weekIdx} className="contrib-week-col">
                               {week.days.map((day, dayIdx) =>
                                 day ? (
                                   <div key={day.date} className="contrib-cell-wrap">
@@ -545,9 +584,11 @@ export function ContributionActivitySection() {
                                       type="button"
                                       className={`contrib-cell contrib-level-${day.level}`}
                                       aria-label={formatHeatmapTooltip(day)}
+                                      data-date={day.date}
+                                      tabIndex={day.date === tabDate ? 0 : -1}
                                       data-active={activeDay?.day.date === day.date || undefined}
                                       onMouseEnter={() => setActiveDay({ day, weekIndex: weekIdx })}
-                                      onFocus={() => setActiveDay({ day, weekIndex: weekIdx })}
+                                      onFocus={() => { setFocusDate(day.date); setActiveDay({ day, weekIndex: weekIdx }); }}
                                       onBlur={() => setActiveDay(prev => (prev?.day.date === day.date ? null : prev))}
                                       onClick={() => setActiveDay({ day, weekIndex: weekIdx })}
                                     />
@@ -578,7 +619,7 @@ export function ContributionActivitySection() {
                     <p className="contrib-tooltip-readout" aria-live="polite">
                       {activeDay
                         ? formatHeatmapTooltip(activeDay.day)
-                        : 'Hover or focus any day square to inspect daily contributions.'}
+                        : 'Select a day to see its contributions. Use arrow keys to explore the calendar.'}
                     </p>
 
                     <div className="contrib-legend" aria-hidden="true">

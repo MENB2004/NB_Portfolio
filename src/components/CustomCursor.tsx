@@ -20,7 +20,8 @@ export default function CustomCursor() {
     const move = (e: MouseEvent) => {
       x.set(e.clientX);
       y.set(e.clientY);
-      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cursor], a, button, input, textarea');
+      const target = e.target instanceof Element ? e.target : null;
+      const el = target?.closest<HTMLElement>('[data-cursor], a, button, input, textarea') ?? null;
       setLabel(el?.dataset.cursor ?? '');
       setHover(!!el);
     };

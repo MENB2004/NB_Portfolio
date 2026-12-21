@@ -1,268 +1,1311 @@
-// Living portrait: one photo on a soft, stretchy WebGL sheet.
-// Only one picture is ever on screen. Extra expression pictures are optional:
-// drop files named in EXPRESSIONS into /public/portrait/ and they are picked up automatically.
+// Living portrait engine for Nived B.
+// Renders one picture at a time on a soft, stretchy WebGL sheet (N = 72, fixed 1/240s step,
+// anti-fold untangle pass).
+// - When aligned gaze/blink/expression PNGs are present in /public/portrait/, it swaps whole
+//   pictures with a <= 70ms crossfade.
+// - When only /public/portrait/rest.png is present, it builds a seamless in-memory sclera base
+//   and moves Nived's real untouched irises rigidly behind the quadratic almond eyelid curves
+//   inside the exact same WebGL draw call, with:
+//     * Natural autonomous eye movement (for mobile & idle desktop)
+//     * Smooth skin-matched eyelid blinking (sampled from lit under-eye skin)
+//     * Expressive open-mouth "O / OUCH" reaction when clicking, tapping, or stretching the face
+
+import {
+  emitAvatarReaction,
+  getAvatarLipShape,
+  getAvatarMood,
+  getAvatarSpeaking,
+  subscribeAvatarLipShape,
+  subscribeAvatarMood,
+  subscribeAvatarSpeaking,
+  type LipShape,
+} from './avatarEvents';
 
 const BASE = '/portrait/';
-export const EXPRESSIONS = [
-  'closed', 'half', 'shock', 'ouch', 'scared', 'scrunch', 'dizzy', 'angry', 'cry',
-  'hearts', 'grin', 'deadpan', 'wind', 'sick',
-];
+const DRAG_LIMIT = 0.085;
+const RUB_STRENGTH = 0.00012;
+const IDLE_MIN_MS = 30000;
+const IDLE_SPAN_MS = 15000;
+const AUTO_GAZE_DELAY_MS = 2200;
+
+const OVER = 1.7;
+const N = 72;
+const M = N + 1;
+const SPAN = OVER / N;
+const ORIGIN = 0.5 - OVER / 2;
+const WOBBLE = 2.3 * 2 * Math.PI;
+const REACH = 0.085 / SPAN;
+const C = REACH * WOBBLE;
+const GAMMA = 2 * 0.24 * WOBBLE;
+const NU = 0.2 * C;
+const H = 1 / 240;
+
+// Exact pixel-measured landmarks for /public/portrait/rest.png (1280 x 1280, top-left origin)
+const IMG_SIZE = 1280;
+interface EyeSpec {
+  x0: number; x1: number;
+  icx: number; icy: number; ir: number;
+  tXc: number; tHw: number; tA: number; tB: number; tC: number;
+  bXc: number; bHw: number; bA: number; bB: number; bC: number;
+  shiftLeft: number; shiftRight: number; shiftUp: number; shiftDown: number;
+}
+const EYE_LEFT: EyeSpec = {
+  x0: 466, x1: 594,
+  icx: 545.5, icy: 730.0, ir: 33.5,
+  tXc: 530.0, tHw: 64.0, tA: 40.808, tB: 1.413, tC: 706.5,
+  bXc: 530.0, bHw: 64.0, bA: -15.913, bB: -0.152, bC: 766.5,
+  shiftLeft: 24, shiftRight: 7, shiftUp: 3, shiftDown: 4,
+};
+const EYE_RIGHT: EyeSpec = {
+  x0: 702, x1: 828,
+  icx: 742.5, icy: 729.0, ir: 34.5,
+  tXc: 765.0, tHw: 63.0, tA: 38.624, tB: -2.399, tC: 708.2,
+  bXc: 765.0, bHw: 63.0, bA: -18.568, bB: 0.518, bC: 765.8,
+  shiftLeft: 7, shiftRight: 24, shiftUp: 3, shiftDown: 4,
+};
+
+// Measured exact mouth seam on rest.png (x=540..740, center=642, seam y=944.5)
+const MOUTH_CX = 642.0;
+const MOUTH_CY = 944.5;
+const MOUTH_HW = 94.0;
+
+const SPOT = {
+  nose: [0.506, 0.656] as const,
+  brow: [0.5, 0.47] as const,
+  cheekR: [0.64, 0.645] as const,
+  cheekL: [0.365, 0.645] as const,
+  mouth: [0.502, 0.738] as const,
+};
+
+const RING = ['e', 'ene', 'ne', 'nne', 'n', 'nnw', 'nw', 'wnw', 'w', 'wsw', 'sw', 'ssw', 's', 'sse', 'se', 'ese'] as const;
+const EYEFILE: Record<string, string> = {
+  e: 'right', ene: 'ene', ne: 'upright', nne: 'nne', n: 'up', nnw: 'nnw', nw: 'wnw', wnw: 'wnw',
+  w: 'left', wsw: 'wsw', sw: 'downleft', ssw: 'ssw', s: 'down', sse: 'sse', se: 'downright', ese: 'ese',
+  half: 'half', closed: 'closed',
+};
+const GAZE_RING_INDEX: Record<string, string> = Object.fromEntries(
+  RING.map((dir, i) => [dir, 'gaze-' + String(i).padStart(2, '0')]),
+);
+const HAIRS = ['pink', 'blue', 'blonde'] as const;
+
 const portraitFiles = Object.keys(import.meta.glob('/public/portrait/*.png', { query: '?url' }));
-const availableExpressions = EXPRESSIONS.filter(name => portraitFiles.includes('/public/portrait/' + name + '.png'));
+const availableFiles = new Set(
+  portraitFiles.map(path => path.slice('/public/portrait/'.length, -4)),
+);
 
-const OVER = 1.7, N = 72, M = N + 1, SPAN = OVER / N, ORIGIN = 0.5 - OVER / 2;
-const WOBBLE = 2.3 * 2 * Math.PI, REACH = 0.085 / SPAN, C = REACH * WOBBLE;
-const GAMMA = 2 * 0.28 * WOBBLE, NU = 0.2 * C, H = 1 / 240; // fixed physics step
-
-const VS = `attribute vec2 a, d; attribute float s; varying vec2 vUv; varying float vS;
+const VS = `attribute vec2 a, d; attribute float s;
+varying vec2 vUv; varying float vS;
 uniform vec2 lean, tilt; uniform float overS;
 void main(){
   vUv = a; vS = s;
-  vec2 c = (a - vec2(.5,.5)) / vec2(.3,.36);
-  float depth = max(0., 1. - dot(c,c));          // fake head volume: centre moves most
+  vec2 c = (a - vec2(0.5, 0.52)) / vec2(0.3, 0.36);
+  float depth = max(0.0, 1.0 - dot(c, c));
   vec2 p = a + d + lean + tilt * depth;
-  gl_Position = vec4(vec2(p.x-.5, .5-p.y)*2./overS, 0., 1.);
-}`;
-const FS = `precision highp float; varying vec2 vUv; varying float vS;
-uniform sampler2D faceA, faceB; uniform float fade;
-void main(){
-  if(vUv.x<0.||vUv.y<0.||vUv.x>1.||vUv.y>1.){ gl_FragColor = vec4(0.); return; }
-  vec4 c = mix(texture2D(faceA,vUv), texture2D(faceB,vUv), fade);
-  if(c.a<.004){ gl_FragColor = vec4(0.); return; }
-  gl_FragColor = vec4(c.rgb*vS, c.a);
+  gl_Position = vec4(vec2(p.x - 0.5, 0.5 - p.y) * 2.0 / overS, 0.0, 1.0);
 }`;
 
-type Hold = { u: number; v: number; list: number[][]; px: number; py: number };
+const FS = `precision highp float;
+varying vec2 vUv; varying float vS;
+uniform sampler2D faceA, faceB, irisTex;
+uniform float fade, eyeRig, blinkVal, mouthOpen;
+uniform vec2 gazeL, gazeR;
+uniform vec3 lidColL, lidColR;
 
-export function startPortrait(wrap: HTMLElement, canvas: HTMLCanvasElement, fallback: HTMLImageElement): () => void {
-  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
-  if (!gl) return () => {};
+float eyeMask(vec2 uv, float x0, float x1, float tXc, float tHw, float tA, float tB, float tC, float bA, float bB, float bC) {
+  float px = uv.x * 1280.0;
+  float py = uv.y * 1280.0;
+  if (px < x0 - 2.0 || px > x1 + 2.0 || py < 695.0 || py > 775.0) return 0.0;
+  float t = (px - tXc) / tHw;
+  float yt = tA * t * t + tB * t + tC;
+  float yb = bA * t * t + bB * t + bC;
+  float mx = smoothstep(x0 - 1.0, x0 + 1.5, px) * (1.0 - smoothstep(x1 - 1.5, x1 + 1.0, px));
+  float my = smoothstep(yt - 1.0, yt + 1.2, py) * (1.0 - smoothstep(yb - 1.2, yb + 1.0, py));
+  return mx * my;
+}
+
+vec4 drawEye(vec4 col, vec2 uv, vec2 shift, vec2 irisCenter, float irisR, float mask, float tXc, float tHw, float tA, float tB, float tC, float bA, float bB, float bC, vec3 lidCol) {
+  if (mask < 0.004) return col;
+  vec2 suv = uv - shift;
+  float d = length((suv - irisCenter) * 1280.0);
+  float ia = 1.0 - smoothstep(irisR - 1.6, irisR + 0.8, d);
+  vec4 ic = texture2D(irisTex, suv);
+  vec3 eyeRgb = mix(col.rgb, ic.rgb, ia);
+
+  if (blinkVal > 0.01) {
+    float px = uv.x * 1280.0;
+    float py = uv.y * 1280.0;
+    float t = (px - tXc) / tHw;
+    float yt = tA * t * t + tB * t + tC;
+    float yb = bA * t * t + bB * t + bC;
+    float upperY = mix(yt, yb - 4.0, blinkVal);
+    float lowerY = mix(yb, yb - 5.0, blinkVal * 0.25);
+    float upperCov = 1.0 - smoothstep(upperY - 2.0, upperY + 1.4, py);
+    float lowerCov = smoothstep(lowerY - 1.2, lowerY + 2.0, py);
+    float lidAmt = clamp(max(upperCov, lowerCov), 0.0, 1.0);
+
+    // Warm lit skin shading across closing eyelid (no dark dimming!)
+    float curveShade = mix(0.86, 1.04, smoothstep(yt, yb, py));
+    vec3 skinRgb = lidCol * curveShade * col.a;
+    eyeRgb = mix(eyeRgb, skinRgb, lidAmt);
+
+    // Clean soft eyelash edge at the descending upper lid
+    float lash = (1.0 - smoothstep(0.8, 3.2, abs(py - upperY))) * smoothstep(0.12, 0.55, blinkVal);
+    eyeRgb = mix(eyeRgb, vec3(0.08, 0.04, 0.03) * col.a, lash * 0.78);
+  }
+  return vec4(mix(col.rgb, eyeRgb, mask), col.a);
+}
+
+void main() {
+  if (vUv.x < 0.0 || vUv.y < 0.0 || vUv.x > 1.0 || vUv.y > 1.0) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+
+  vec2 uv = vUv;
+  float mouthMask = 0.0;
+  float cavityShade = 0.0;
+  vec3 cavityCol = vec3(0.0);
+
+  // Expressive mouth parting while clicking, tapping, or stretching the face
+  if (eyeRig > 0.5 && mouthOpen > 0.008) {
+    float px = vUv.x * 1280.0;
+    float py = vUv.y * 1280.0;
+    float dx = (px - ${MOUTH_CX.toFixed(1)}) / ${MOUTH_HW.toFixed(1)};
+    float seamCurve = -12.0 * dx * dx;
+    float dy = py - (${MOUTH_CY.toFixed(1)} + seamCurve);
+    float openH = 4.0 + mouthOpen * 30.0;
+    float halfW = mix(0.84, 0.62, mouthOpen * 0.65);
+
+    // Inside ellipse of the opening mouth cavity
+    float rx = dx / halfW;
+    float ry = dy / openH;
+    float ell = rx * rx + ry * ry;
+
+    if (ell < 1.0) {
+      mouthMask = 1.0 - smoothstep(0.68, 1.0, ell);
+      // Warm deep mouth interior
+      float depth = clamp(1.0 - ell * 0.75, 0.0, 1.0);
+      cavityCol = mix(vec3(0.14, 0.025, 0.03), vec3(0.32, 0.065, 0.07), depth);
+
+      // Subtle ivory upper teeth arc near top rim
+      float teethY = (dy + openH * 0.62) / (openH * 0.34);
+      float teethBand = (1.0 - smoothstep(0.45, 1.0, abs(teethY))) * (1.0 - smoothstep(0.58, 0.86, abs(rx)));
+      float teethFade = smoothstep(0.18, 0.55, mouthOpen) * (1.0 - smoothstep(0.0, 0.16, dy));
+      cavityCol = mix(cavityCol, vec3(0.90, 0.84, 0.79), clamp(teethBand * teethFade * 0.82, 0.0, 1.0));
+
+      // Rounded warm coral tongue nestled at bottom of mouth
+      vec2 tPos = vec2(rx * 1.15, (dy - openH * 0.58) / (openH * 0.55));
+      float tongue = (1.0 - smoothstep(0.55, 1.0, dot(tPos, tPos))) * smoothstep(0.22, 0.65, mouthOpen);
+      cavityCol = mix(cavityCol, vec3(0.76, 0.25, 0.27), tongue * 0.88);
+      cavityShade = 1.0;
+    }
+
+    // Gently push the real rendered upper lip up & lower lip down around the seam
+    float envX = max(0.0, 1.0 - dx * dx);
+    float envY = exp(-(dy * dy) / (2.0 * 44.0 * 44.0));
+    float push = envX * envY * openH * 0.78;
+    float signY = dy >= 0.0 ? 1.0 : -1.0;
+    uv.y -= (signY * push) / 1280.0;
+  }
+
+  vec4 c = mix(texture2D(faceA, uv), texture2D(faceB, uv), fade);
+  if (c.a < 0.004) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+
+  if (eyeRig > 0.5) {
+    float mL = eyeMask(vUv, ${EYE_LEFT.x0.toFixed(1)}, ${EYE_LEFT.x1.toFixed(1)}, ${EYE_LEFT.tXc.toFixed(1)}, ${EYE_LEFT.tHw.toFixed(1)}, ${EYE_LEFT.tA.toFixed(3)}, ${EYE_LEFT.tB.toFixed(3)}, ${EYE_LEFT.tC.toFixed(1)}, ${EYE_LEFT.bA.toFixed(3)}, ${EYE_LEFT.bB.toFixed(3)}, ${EYE_LEFT.bC.toFixed(1)});
+    float mR = eyeMask(vUv, ${EYE_RIGHT.x0.toFixed(1)}, ${EYE_RIGHT.x1.toFixed(1)}, ${EYE_RIGHT.tXc.toFixed(1)}, ${EYE_RIGHT.tHw.toFixed(1)}, ${EYE_RIGHT.tA.toFixed(3)}, ${EYE_RIGHT.tB.toFixed(3)}, ${EYE_RIGHT.tC.toFixed(1)}, ${EYE_RIGHT.bA.toFixed(3)}, ${EYE_RIGHT.bB.toFixed(3)}, ${EYE_RIGHT.bC.toFixed(1)});
+    c = drawEye(c, vUv, gazeL, vec2(${(EYE_LEFT.icx / IMG_SIZE).toFixed(5)}, ${(EYE_LEFT.icy / IMG_SIZE).toFixed(5)}), ${EYE_LEFT.ir.toFixed(1)}, mL, ${EYE_LEFT.tXc.toFixed(1)}, ${EYE_LEFT.tHw.toFixed(1)}, ${EYE_LEFT.tA.toFixed(3)}, ${EYE_LEFT.tB.toFixed(3)}, ${EYE_LEFT.tC.toFixed(1)}, ${EYE_LEFT.bA.toFixed(3)}, ${EYE_LEFT.bB.toFixed(3)}, ${EYE_LEFT.bC.toFixed(1)}, lidColL);
+    c = drawEye(c, vUv, gazeR, vec2(${(EYE_RIGHT.icx / IMG_SIZE).toFixed(5)}, ${(EYE_RIGHT.icy / IMG_SIZE).toFixed(5)}), ${EYE_RIGHT.ir.toFixed(1)}, mR, ${EYE_RIGHT.tXc.toFixed(1)}, ${EYE_RIGHT.tHw.toFixed(1)}, ${EYE_RIGHT.tA.toFixed(3)}, ${EYE_RIGHT.tB.toFixed(3)}, ${EYE_RIGHT.tC.toFixed(1)}, ${EYE_RIGHT.bA.toFixed(3)}, ${EYE_RIGHT.bB.toFixed(3)}, ${EYE_RIGHT.bC.toFixed(1)}, lidColR);
+
+    if (cavityShade > 0.5 && mouthMask > 0.004) {
+      c.rgb = mix(c.rgb, cavityCol * c.a, mouthMask);
+    }
+  }
+
+  gl_FragColor = vec4(c.rgb * vS, c.a);
+}`;
+
+type Zone = 'hair' | 'brow' | 'eyeL' | 'eyeR' | 'nose' | 'mouth' | 'cheek' | 'chin';
+type Hold = { u: number; v: number; list: Array<[number, number, number, number]>; px: number; py: number };
+interface ActExtras {
+  jolt?: [number, number, number, number, number];
+  lean?: [number, number];
+  call?: (now: number) => void;
+  gaze?: [number, number, number, number];
+  mouth?: number;
+  wake?: number;
+}
+type ActStep = [string, number, number, ActExtras?];
+
+function zoneAt(u: number, v: number): Zone {
+  const a = (u - 0.505) / 0.205;
+  const b = (v - 0.62) / 0.24;
+  if (a * a + b * b > 1 || v < 0.43) return 'hair';
+  if (v < 0.525) return 'brow';
+  if (v >= 0.53 && v <= 0.61 && u >= 0.35 && u <= 0.475) return 'eyeL';
+  if (v >= 0.53 && v <= 0.61 && u >= 0.535 && u <= 0.66) return 'eyeR';
+  if (Math.abs(u - 0.506) < 0.055 && v < 0.70) return 'nose';
+  if (v >= 0.70 && v <= 0.795 && Math.abs(u - 0.505) < 0.095) return 'mouth';
+  return v > 0.795 ? 'chin' : 'cheek';
+}
+
+function sampleMedianSkin(data: Uint8ClampedArray, x0: number, y0: number, x1: number, y1: number): [number, number, number] {
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+  for (let y = y0; y <= y1; y += 2) {
+    for (let x = x0; x <= x1; x += 2) {
+      const i = (y * IMG_SIZE + x) * 4;
+      if (data[i + 3] > 200) {
+        rs.push(data[i] / 255);
+        gs.push(data[i + 1] / 255);
+        bs.push(data[i + 2] / 255);
+      }
+    }
+  }
+  if (rs.length === 0) return [0.91, 0.52, 0.33];
+  rs.sort((a, b) => a - b);
+  gs.sort((a, b) => a - b);
+  bs.sort((a, b) => a - b);
+  const mid = rs.length >> 1;
+  return [rs[mid], gs[mid], bs[mid]];
+}
+
+function buildCleanScleraAndSkin(img: HTMLImageElement): {
+  canvas: HTMLCanvasElement;
+  lidColL: [number, number, number];
+  lidColR: [number, number, number];
+} {
+  const size = IMG_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, size, size);
+  const imageData = ctx.getImageData(0, 0, size, size);
+  const data = imageData.data;
+
+  // Sample Nived's real warm LIT under-eye skin so blinks match naturally (not dark brow shadow!).
+  const lidColL = sampleMedianSkin(data, 485, 782, 565, 798);
+  const lidColR = sampleMedianSkin(data, 725, 782, 805, 798);
+
+  const paintEye = (eye: EyeSpec) => {
+    const rowColors = new Map<number, [number, number, number]>();
+    for (let y = 702; y <= 768; y += 1) {
+      const rs: number[] = [];
+      const gs: number[] = [];
+      const bs: number[] = [];
+      for (let x = eye.x0; x <= eye.x1; x += 1) {
+        const t = (x - eye.tXc) / eye.tHw;
+        const yt = eye.tA * t * t + eye.tB * t + eye.tC;
+        const yb = eye.bA * t * t + eye.bB * t + eye.bC;
+        if (y < yt || y > yb) continue;
+        if (Math.hypot(x - eye.icx, y - eye.icy) <= eye.ir + 4) continue;
+        const i = (y * size + x) * 4;
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        if (lum > 105 && data[i + 3] > 180) {
+          rs.push(data[i]);
+          gs.push(data[i + 1]);
+          bs.push(data[i + 2]);
+        }
+      }
+      if (rs.length > 0) {
+        rs.sort((a, b) => a - b);
+        gs.sort((a, b) => a - b);
+        bs.sort((a, b) => a - b);
+        const mid = rs.length >> 1;
+        rowColors.set(y, [rs[mid], gs[mid], bs[mid]]);
+      }
+    }
+
+    const validRows = [...rowColors.keys()];
+    const fallbackColor = (y: number): [number, number, number] => {
+      const exact = rowColors.get(y);
+      if (exact) return exact;
+      if (validRows.length === 0) return [218, 194, 188];
+      let best = validRows[0];
+      for (const ry of validRows) {
+        if (Math.abs(ry - y) < Math.abs(best - y)) best = ry;
+      }
+      return rowColors.get(best)!;
+    };
+
+    for (let y = 700; y <= 770; y += 1) {
+      const [fr, fg, fb] = fallbackColor(y);
+      for (let x = eye.x0; x <= eye.x1; x += 1) {
+        const t = (x - eye.tXc) / eye.tHw;
+        const yt = eye.tA * t * t + eye.tB * t + eye.tC;
+        const yb = eye.bA * t * t + eye.bB * t + eye.bC;
+        if (y < yt - 1 || y > yb + 1) continue;
+        const d = Math.hypot(x - eye.icx, y - eye.icy);
+        if (d > eye.ir + 5) continue;
+        const blend = Math.max(0, Math.min(1, (eye.ir + 5 - d) / 4));
+        const i = (y * size + x) * 4;
+        data[i] = Math.round(data[i] * (1 - blend) + fr * blend);
+        data[i + 1] = Math.round(data[i + 1] * (1 - blend) + fg * blend);
+        data[i + 2] = Math.round(data[i + 2] * (1 - blend) + fb * blend);
+      }
+    }
+  };
+
+  paintEye(EYE_LEFT);
+  paintEye(EYE_RIGHT);
+  ctx.putImageData(imageData, 0, 0);
+  return { canvas, lidColL, lidColR };
+}
+
+export interface PortraitElements {
+  wrap: HTMLElement;
+  canvas: HTMLCanvasElement;
+  fallback: HTMLImageElement;
+  fly: SVGSVGElement;
+  hand: SVGSVGElement;
+}
+
+export function startPortrait({ wrap, canvas, fallback, fly, hand }: PortraitElements): () => void {
+  const maybeGl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+  if (!maybeGl) return () => {};
+  const gl: WebGLRenderingContext = maybeGl;
   let disposed = false;
 
-  const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  const compile = (type: number, source: string) => {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      console.error('Portrait shader compile error:', gl.getShaderInfoLog(shader));
+    }
+    return shader;
+  };
   const pr = gl.createProgram()!;
-  const vertexShader = sh(gl.VERTEX_SHADER, VS), fragmentShader = sh(gl.FRAGMENT_SHADER, FS);
-  gl.attachShader(pr, vertexShader); gl.attachShader(pr, fragmentShader);
-  gl.linkProgram(pr); gl.useProgram(pr);
-  const U = (n: string) => gl.getUniformLocation(pr, n);
-  gl.uniform1f(U('overS'), OVER); gl.uniform1i(U('faceA'), 0); gl.uniform1i(U('faceB'), 1);
+  const vs = compile(gl.VERTEX_SHADER, VS);
+  const fs = compile(gl.FRAGMENT_SHADER, FS);
+  gl.attachShader(pr, vs);
+  gl.attachShader(pr, fs);
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+    console.error('Portrait program link error:', gl.getProgramInfoLog(pr));
+    return () => {};
+  }
+  gl.useProgram(pr);
 
-  // ---- the sheet: damped wave equation on node displacement ----
+  const loc = (name: string) => gl.getUniformLocation(pr, name);
+  const uLean = loc('lean');
+  const uTilt = loc('tilt');
+  const uFade = loc('fade');
+  const uEyeRig = loc('eyeRig');
+  const uGazeL = loc('gazeL');
+  const uGazeR = loc('gazeR');
+  const uBlinkVal = loc('blinkVal');
+  const uMouthOpen = loc('mouthOpen');
+  const uLidColL = loc('lidColL');
+  const uLidColR = loc('lidColR');
+  gl.uniform1f(loc('overS'), OVER);
+  gl.uniform1i(loc('faceA'), 0);
+  gl.uniform1i(loc('faceB'), 1);
+  gl.uniform1i(loc('irisTex'), 2);
+  gl.uniform1f(uEyeRig, 0);
+  gl.uniform1f(uBlinkVal, 0);
+  gl.uniform1f(uMouthOpen, 0);
+  gl.uniform3f(uLidColL, 0.92, 0.52, 0.33);
+  gl.uniform3f(uLidColR, 0.84, 0.45, 0.30);
+
+  // Soft elastic sheet (damped wave equation)
   const count = M * M;
-  const ux = new Float32Array(count), uy = new Float32Array(count), vx = new Float32Array(count), vy = new Float32Array(count);
-  const rest = new Float32Array(count * 2), dyn = new Float32Array(count * 3);
-  const sx = new Float32Array(count), sy = new Float32Array(count), restX = new Float32Array(count), restY = new Float32Array(count);
-  for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < M; i++) { rest[k++] = ORIGIN + i * SPAN; rest[k++] = ORIGIN + j * SPAN; }
-  for (let k = 0; k < count; k++) { restX[k] = rest[k * 2]; restY[k] = rest[k * 2 + 1]; }
+  const ux = new Float32Array(count);
+  const uy = new Float32Array(count);
+  const vx = new Float32Array(count);
+  const vy = new Float32Array(count);
+  const rest = new Float32Array(count * 2);
+  const dyn = new Float32Array(count * 3);
+  const sx = new Float32Array(count);
+  const sy = new Float32Array(count);
+  const restX = new Float32Array(count);
+  const restY = new Float32Array(count);
+  for (let j = 0, k = 0; j < M; j += 1) {
+    for (let i = 0; i < M; i += 1) {
+      rest[k++] = ORIGIN + i * SPAN;
+      rest[k++] = ORIGIN + j * SPAN;
+    }
+  }
+  for (let k = 0; k < count; k += 1) {
+    restX[k] = rest[k * 2];
+    restY[k] = rest[k * 2 + 1];
+  }
   const idx = new Uint16Array(N * N * 6);
-  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * M + i, b = a + 1, c = a + M, d = c + 1; idx.set([a, c, b, b, c, d], k); k += 6; }
+  for (let j = 0, k = 0; j < N; j += 1) {
+    for (let i = 0; i < N; i += 1) {
+      const a = j * M + i;
+      const b = a + 1;
+      const c = a + M;
+      const d = c + 1;
+      idx.set([a, c, b, b, c, d], k);
+      k += 6;
+    }
+  }
   const restBuffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, restBuffer); gl.bufferData(gl.ARRAY_BUFFER, rest, gl.STATIC_DRAW);
-  const aa = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(aa); gl.vertexAttribPointer(aa, 2, gl.FLOAT, false, 0, 0);
-  const dynBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf); gl.bufferData(gl.ARRAY_BUFFER, dyn, gl.DYNAMIC_DRAW);
-  const ad = gl.getAttribLocation(pr, 'd'), as = gl.getAttribLocation(pr, 's');
-  gl.enableVertexAttribArray(ad); gl.vertexAttribPointer(ad, 2, gl.FLOAT, false, 12, 0);
-  gl.enableVertexAttribArray(as); gl.vertexAttribPointer(as, 1, gl.FLOAT, false, 12, 8);
+  gl.bindBuffer(gl.ARRAY_BUFFER, restBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, rest, gl.STATIC_DRAW);
+  const aa = gl.getAttribLocation(pr, 'a');
+  gl.enableVertexAttribArray(aa);
+  gl.vertexAttribPointer(aa, 2, gl.FLOAT, false, 0, 0);
+
+  const dynBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, dyn, gl.DYNAMIC_DRAW);
+  const ad = gl.getAttribLocation(pr, 'd');
+  const as = gl.getAttribLocation(pr, 's');
+  gl.enableVertexAttribArray(ad);
+  gl.vertexAttribPointer(ad, 2, gl.FLOAT, false, 12, 0);
+  gl.enableVertexAttribArray(as);
+  gl.vertexAttribPointer(as, 1, gl.FLOAT, false, 12, 8);
+
   const indexBuffer = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 0);
 
   let brush: Hold | null = null;
-  function takeHold(u: number, v: number, radius = 0.18) {
-    const list: number[][] = [];
-    for (let k = 0; k < count; k++) {
-      const dx = rest[k * 2] + ux[k] - u, dy = rest[k * 2 + 1] + uy[k] - v, w = Math.exp(-(dx * dx + dy * dy) / (radius * radius));
+  function takeHold(u: number, v: number, radius = 0.19) {
+    const list: Array<[number, number, number, number]> = [];
+    for (let k = 0; k < count; k += 1) {
+      const dx = rest[k * 2] + ux[k] - u;
+      const dy = rest[k * 2 + 1] + uy[k] - v;
+      const w = Math.exp(-(dx * dx + dy * dy) / (radius * radius));
       if (w > 0.02) list.push([k, w, ux[k], uy[k]]);
     }
     brush = { u, v, list, px: 0, py: 0 };
   }
-  function poke(u: number, v: number, dx: number, dy: number, radius = 0.09) {
-    for (let k = 0; k < count; k++) {
-      const ax = rest[k * 2] - u, ay = rest[k * 2 + 1] - v, w = Math.exp(-(ax * ax + ay * ay) / (radius * radius));
-      vx[k] += dx * w; vy[k] += dy * w;
+
+  function poke(u: number, v: number, dx: number, dy: number, radius = 0.085) {
+    for (let k = 0; k < count; k += 1) {
+      const ax = rest[k * 2] - u;
+      const ay = rest[k * 2 + 1] - v;
+      const w = Math.exp(-(ax * ax + ay * ay) / (radius * radius));
+      vx[k] += dx * w;
+      vy[k] += dy * w;
     }
   }
+
   function step(dt: number) {
-    const c2 = C * C, wo2 = WOBBLE * WOBBLE;
-    for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) {
-      const k = j * M + i, l = k - 1, r = k + 1, t = k - M, b = k + M;
-      const lx = ux[l] + ux[r] + ux[t] + ux[b] - 4 * ux[k], ly = uy[l] + uy[r] + uy[t] + uy[b] - 4 * uy[k];
-      const lvx = vx[l] + vx[r] + vx[t] + vx[b] - 4 * vx[k], lvy = vy[l] + vy[r] + vy[t] + vy[b] - 4 * vy[k];
-      vx[k] += (c2 * lx - wo2 * ux[k] - GAMMA * vx[k] + NU * lvx) * dt;
-      vy[k] += (c2 * ly - wo2 * uy[k] - GAMMA * vy[k] + NU * lvy) * dt;
+    const c2 = C * C;
+    const wo2 = WOBBLE * WOBBLE;
+    for (let j = 1; j < N; j += 1) {
+      for (let i = 1; i < N; i += 1) {
+        const k = j * M + i;
+        const l = k - 1;
+        const r = k + 1;
+        const t = k - M;
+        const b = k + M;
+        const lx = ux[l] + ux[r] + ux[t] + ux[b] - 4 * ux[k];
+        const ly = uy[l] + uy[r] + uy[t] + uy[b] - 4 * uy[k];
+        const lvx = vx[l] + vx[r] + vx[t] + vx[b] - 4 * vx[k];
+        const lvy = vy[l] + vy[r] + vy[t] + vy[b] - 4 * vy[k];
+        vx[k] += (c2 * lx - wo2 * ux[k] - GAMMA * vx[k] + NU * lvx) * dt;
+        vy[k] += (c2 * ly - wo2 * uy[k] - GAMMA * vy[k] + NU * lvy) * dt;
+      }
     }
-    if (brush) for (const [k, w, u0, v0] of brush.list) {
-      const K = 3000 * w, D = 90 * w;
-      vx[k] += ((u0 + brush.px * w - ux[k]) * K - vx[k] * D) * dt;
-      vy[k] += ((v0 + brush.py * w - uy[k]) * K - vy[k] * D) * dt;
+    if (brush) {
+      for (const [k, w, u0, v0] of brush.list) {
+        const K = 3000 * w;
+        const D = 90 * w;
+        vx[k] += ((u0 + brush.px * w - ux[k]) * K - vx[k] * D) * dt;
+        vy[k] += ((v0 + brush.py * w - uy[k]) * K - vy[k] * D) * dt;
+      }
     }
-    for (let k = 0; k < count; k++) { ux[k] += vx[k] * dt; uy[k] += vy[k] * dt; }
+    for (let k = 0; k < count; k += 1) {
+      ux[k] += vx[k] * dt;
+      uy[k] += vy[k] * dt;
+    }
   }
-  // The sheet must never fold: every row and column is forced back into order with a minimum gap.
-  const GAP = SPAN * 0.34, lA = new Float32Array(M), lB = new Float32Array(M), lP = new Float32Array(M);
+
+  const GAP = SPAN * 0.34;
+  const lineA = new Float32Array(M);
+  const lineB = new Float32Array(M);
+  const lineP = new Float32Array(M);
   function order(start: number, stride: number, field: Float32Array, base: Float32Array) {
-    for (let i = 0; i < M; i++) { const k = start + i * stride; lP[i] = base[k] + field[k]; }
-    lA[0] = lP[0]; for (let i = 1; i < M; i++) lA[i] = Math.max(lP[i], lA[i - 1] + GAP);
-    lB[N] = lP[N]; for (let i = N - 1; i >= 0; i--) lB[i] = Math.min(lP[i], lB[i + 1] - GAP);
-    for (let i = 0; i < M; i++) { const k = start + i * stride; field[k] = (lA[i] + lB[i]) / 2 - base[k]; }
+    for (let i = 0; i < M; i += 1) {
+      const k = start + i * stride;
+      lineP[i] = base[k] + field[k];
+    }
+    lineA[0] = lineP[0];
+    for (let i = 1; i < M; i += 1) lineA[i] = Math.max(lineP[i], lineA[i - 1] + GAP);
+    lineB[N] = lineP[N];
+    for (let i = N - 1; i >= 0; i -= 1) lineB[i] = Math.min(lineP[i], lineB[i + 1] - GAP);
+    for (let i = 0; i < M; i += 1) {
+      const k = start + i * stride;
+      field[k] = (lineA[i] + lineB[i]) / 2 - base[k];
+    }
   }
   function untangle() {
-    for (let pass = 0; pass < 2; pass++) {
-      for (let j = 0; j < M; j++) order(j * M, 1, sx, restX);
-      for (let i = 0; i < M; i++) order(i, M, sy, restY);
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let j = 0; j < M; j += 1) order(j * M, 1, sx, restX);
+      for (let i = 0; i < M; i += 1) order(i, M, sy, restY);
     }
   }
 
-  // ---- pictures (only one on screen; crossfade 70ms at most) ----
   const tex: Record<string, WebGLTexture> = {};
+  let scleraTex: WebGLTexture | null = null;
   let alphaMap: Uint8ClampedArray | null = null;
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  const load = (name: string) => new Promise<HTMLImageElement | null>((res) => {
-    const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = `${BASE}${name}.png`;
+
+  const setTexParams = () => {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  };
+  const uploadSource = (source: TexImageSource): WebGLTexture => {
+    const t = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    setTexParams();
+    return t;
+  };
+  const load = (name: string) => new Promise<HTMLImageElement | null>(res => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => res(null);
+    i.src = `${BASE}${name}.png`;
   });
-  async function take(name: string) {
-    const img = await load(name); if (!img || disposed) return;
-    const t = gl!.createTexture()!; gl!.activeTexture(gl!.TEXTURE5); gl!.bindTexture(gl!.TEXTURE_2D, t);
-    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, img);
-    for (const [p, v] of [[gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_MIN_FILTER, gl!.LINEAR], [gl!.TEXTURE_MAG_FILTER, gl!.LINEAR]]) gl!.texParameteri(gl!.TEXTURE_2D, p, v);
-    tex[name] = t;
-    if (name === 'rest') {
-      const a = document.createElement('canvas'); a.width = a.height = 128;
-      const ac = a.getContext('2d', { willReadFrequently: true })!; ac.drawImage(img, 0, 0, 128, 128);
-      alphaMap = ac.getImageData(0, 0, 128, 128).data;
+
+  const hasFrame = (name: string) => Boolean(tex[name]);
+  const hasRealGazeFrames = () =>
+    RING.some(dir => hasFrame(EYEFILE[dir]) || hasFrame(GAZE_RING_INDEX[dir]));
+  const eyeFileOf = (cell: string): string => {
+    if (cell === 'rest') return 'rest';
+    const direct = EYEFILE[cell];
+    if (direct && tex[direct]) return direct;
+    const indexed = GAZE_RING_INDEX[cell];
+    if (indexed && tex[indexed]) return indexed;
+    return 'rest';
+  };
+
+  const ZONES = {
+    hover: { eyeL: 'winkl', eyeR: 'winkr', nose: 'cross', mouth: 'kiss' } as Partial<Record<Zone, string>>,
+    tap: {
+      brow: 'angry',
+      eyeL: 'ouch',
+      eyeR: 'ouch',
+      nose: 'act:sneeze',
+      mouth: 'tongue',
+      cheek: 'puff',
+      chin: 'laugh',
+    } as Partial<Record<Zone, string>>,
+  };
+
+  const place = (el: SVGSVGElement, u: number, v: number) => {
+    el.style.left = `${(u - 0.5) * 100 + 50}%`;
+    el.style.top = `${(v - 0.5) * 100 + 50}%`;
+  };
+  let flyFrom: [number, number] = [1.35, 0.02];
+  let flyTo: [number, number] = [1.35, 0.02];
+  let flyPos: [number, number] = [1.35, 0.02];
+  let handFrom: [number, number] = [1.3, 0.86];
+  let handTo: [number, number] = [1.3, 0.86];
+  let handGrip: false | 'on' | 'pull' | 'off' = false;
+  let handHeld = false;
+  let moveT = 0;
+  let moveMs = 1;
+  const moveFly = (u: number, v: number, ms: number) => (now: number) => {
+    flyFrom = flyTo; flyTo = [u, v]; moveT = now; moveMs = Math.max(1, ms);
+  };
+  const moveHand = (u: number, v: number, ms: number) => (now: number) => {
+    handFrom = handTo; handTo = [u, v]; moveT = now; moveMs = Math.max(1, ms);
+  };
+
+  function flyAct(): ActStep[] {
+    flyTo = [1.35, 0.02];
+    fly.style.opacity = '1';
+    lookAt = () => flyPos;
+    const hop = (u: number, v: number, ms: number): ActStep => ['rest', 40, ms, { call: moveFly(u, v, ms * 0.9) }];
+    return [
+      hop(0.88, 0.24, 620),
+      hop(0.14, 0.36, 680),
+      hop(0.88, 0.68, 640),
+      hop(0.18, 0.66, 600),
+      hop(SPOT.nose[0], SPOT.nose[1], 520),
+      ['cross', 90, 950, { jolt: [SPOT.nose[0], SPOT.nose[1], 0, 0.22, 0.055], gaze: [1, 0, -1, 0], mouth: 0.35 }],
+      ['whistle1', 90, 340, { call: moveFly(0.5, 0.34, 280), gaze: [0, -1, 0, -1], mouth: 0.25 }],
+      ['deadpan', 90, 480, { call: moveFly(SPOT.nose[0], SPOT.nose[1], 320), gaze: [1, 0.2, -1, 0.2] }],
+      ['cross', 90, 560, { jolt: [SPOT.nose[0], SPOT.nose[1], 0, 0.22, 0.055], gaze: [1, 0, -1, 0], mouth: 0.45 }],
+      ['whistle2', 90, 620, { call: moveFly(1.5, -0.35, 600), gaze: [1, -1, 1, -1], mouth: 0.25 }],
+      ['smug', 120, 500],
+    ];
+  }
+
+  function tugAct(): ActStep[] {
+    handTo = [1.3, 0.86];
+    hand.style.opacity = '1';
+    hand.classList.remove('shut');
+    const g = (
+      u: number, v: number, ms: number, face: string, grip: false | 'on' | 'pull' | 'off',
+      gaze?: [number, number, number, number], mouth?: number,
+    ): ActStep => [
+      face, 90, ms, { gaze, mouth, call: now => { moveHand(u, v, ms * 0.8)(now); handGrip = grip; } },
+    ];
+    return [
+      g(SPOT.cheekR[0], SPOT.cheekR[1], 760, 'eye:se', false, [0.9, 0.7, 0.9, 0.7], 0),
+      g(SPOT.cheekR[0], SPOT.cheekR[1], 240, 'shock', 'on', [1, 0.3, 1, 0.3], 0.55),
+      g(0.84, 0.62, 580, 'ouch', 'pull', [1, 0, 1, 0], 0.95),
+      g(0.76, 0.66, 240, 'ouch', 'pull', [1, 0.3, 1, 0.3], 0.85),
+      g(0.86, 0.60, 240, 'ouch', 'pull', [1, -0.2, 1, -0.2], 0.95),
+      g(0.79, 0.64, 260, 'ouch', 'pull', [1, 0.1, 1, 0.1], 0.88),
+      g(1.4, 0.25, 950, 'dizzy', 'off', [0, -0.8, 0, -0.8], 0.25),
+      ['angry', 120, 500, { mouth: 0 }],
+    ];
+  }
+
+  const staticActs: Record<string, ActStep[]> = {
+    shifty: [
+      ['eye:w', 60, 520, { gaze: [-1, 0, -1, 0] }],
+      ['eye:e', 60, 600, { gaze: [1, 0, 1, 0] }],
+      ['eye:w', 60, 420, { gaze: [-1, 0, -1, 0] }],
+      ['eye:rest', 60, 260, { gaze: [0, 0, 0, 0] }],
+    ],
+    roll: [
+      ['eye:w', 60, 160, { gaze: [-1, 0, -1, 0] }],
+      ['eye:nw', 50, 90, { gaze: [-0.8, -0.8, -0.8, -0.8] }],
+      ['eye:n', 50, 150, { gaze: [0, -1, 0, -1] }],
+      ['eye:ne', 50, 90, { gaze: [0.8, -0.8, 0.8, -0.8] }],
+      ['eye:e', 50, 190, { gaze: [1, 0, 1, 0] }],
+      ['eye:rest', 90, 200, { gaze: [0, 0, 0, 0] }],
+      ['deadpan', 120, 500],
+    ],
+    cross: [
+      ['cross', 90, 820, { gaze: [1, 0, -1, 0], jolt: [SPOT.nose[0], SPOT.nose[1], 0, 0.12, 0.08], mouth: 0.4 }],
+      ['fish', 120, 700, { gaze: [1, 0.2, -1, 0.2], mouth: 0.65 }],
+      ['puff', 120, 560, { jolt: [0.5, 0.72, 0, -0.22, 0.24], mouth: 0 }],
+      ['laugh', 90, 500],
+    ],
+    sneeze: [
+      ['sneeze1', 120, 380, { lean: [0, -0.012], gaze: [0, -0.6, 0, -0.6], mouth: 0.55 }],
+      ['half', 90, 140],
+      ['sneeze1', 90, 480, { lean: [0, -0.016], gaze: [0, -0.8, 0, -0.8], mouth: 0.78 }],
+      ['sneeze2', 50, 300, { jolt: [0.5, 0.68, 0, 0.95, 0.3], lean: [0, 0.025], mouth: 0.95 }],
+      ['dizzy', 110, 520, { mouth: 0.2 }],
+      ['shy', 140, 480, { mouth: 0 }],
+    ],
+    doze: [
+      ['half', 450, 700, { lean: [0.004, 0.008], gaze: [0, 0.7, 0, 0.7] }],
+      ['closed', 320, 520, { lean: [0.008, 0.014], gaze: [0, 1, 0, 1] }],
+      ['half', 200, 320, { lean: [0.003, 0.005], gaze: [0, 0.5, 0, 0.5] }],
+      ['closed', 400, 1100, { lean: [0.01, 0.02], gaze: [0, 1, 0, 1] }],
+      ['snore', 260, 2600, { lean: [0.015, 0.026], wake: 1, gaze: [0, 1, 0, 1], mouth: 0.45 }],
+      ['shock', 50, 620, { jolt: [0.5, 0.6, 0, -0.65, 0.26], gaze: [0, -0.4, 0, -0.4], mouth: 0.7 }],
+    ],
+    yawn: [['yawn1', 140, 240], ['yawn2', 140, 200], ['yawn', 170, 900], ['yawn2', 150, 130], ['yawn4', 180, 700]],
+    whistle: [['whistle1', 150, 700], ['whistle2', 100, 700], ['whistle1', 100, 620], ['whistle2', 100, 620]],
+    gum: [['gum1', 130, 800], ['gum2', 180, 460], ['gum3', 200, 760], ['gumpop', 40, 1300, { jolt: [0.5, 0.72, 0, -0.9, 0.28] }], ['deadpan', 200, 700], ['laugh', 130, 700]],
+    flirt: [['smug', 130, 520], ['winkr', 80, 420], ['kiss', 120, 560], ['hearts', 120, 900], ['shy', 160, 620]],
+    cheeky: [['winkl', 90, 340], ['tongue', 110, 900], ['grin', 120, 620]],
+    sad: [['raised', 140, 500], ['cry', 240, 1500], ['shy', 200, 520]],
+    wow: [['stars', 130, 1000], ['grin', 140, 640]],
+  };
+
+  const PROCEDURAL_ACTS = ['fly', 'shifty', 'tug', 'roll', 'cross', 'sneeze', 'doze'] as const;
+  const FULL_ROTATION = ['yawn', 'shifty', 'gum', 'fly', 'flirt', 'roll', 'sneeze', 'hair', 'tug', 'cross', 'whistle', 'doze', 'cheeky', 'wow', 'sad'] as const;
+
+  const canPlayAct = (name: string): boolean => {
+    if ((PROCEDURAL_ACTS as readonly string[]).includes(name)) return true;
+    if (name === 'hair') return HAIRS.some(hasFrame);
+    const steps = staticActs[name];
+    return Boolean(steps && steps.some(([face]) => hasFrame(face)));
+  };
+
+  // Runtime state
+  let ready = false;
+  let visible = true;
+  let raf = 0;
+  let tStart = 0;
+  let last = performance.now();
+  let simLeft = 0;
+  let pu = 0.5;
+  let pv = 0.5;
+  let onHead = false;
+  let zone: Zone | null = null;
+  let zoneSince = 0;
+  let lastInput = -1e9;
+  let lastPointerMove = -1e9;
+  let awake = false;
+  let pressed = false;
+  let downAt = 0;
+  let downU = 0;
+  let downV = 0;
+  let dragVoiceStage: 0 | 1 | 2 = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let speed = 0;
+  let shake = 0;
+  let moodFace: string | null = null;
+  let moodUntil = 0;
+  let contactHover = false;
+  let pulls: number[] = [];
+  let lookAt: (() => [number, number]) | null = null;
+  let act: ActStep[] | null = null;
+  let actName: string | null = null;
+  let actI = 0;
+  let actT = 0;
+  let actMouth = 0;
+  let rotation: string[] = [];
+  let nextIdle = IDLE_MIN_MS;
+  let faceA = 'rest';
+  let faceB = 'rest';
+  let fadeT = 0;
+  let fadeMs = 1;
+  let logical = 'rest';
+  let logicalMs = 70;
+  let eyeNow = 'rest';
+  let eyeNowMs = 40;
+  let wantEyes: string | null = null;
+  let actGaze: [number, number, number, number] | null = null;
+
+  // Natural blinking (desktop & mobile)
+  let nextBlink = performance.now() + 1800 + Math.random() * 2000;
+  let blinkStep = -1;
+  let blinkT = 0;
+  let blinkVal = 0;
+  let doubleBlinkPending = false;
+
+  // Autonomous saccadic wandering (mobile & idle desktop)
+  let autoGazeTarget: [number, number] = [0, 0];
+  let nextAutoGaze = performance.now() + 800;
+
+  // Expressive mouth opening on stretch/tap (0 = closed resting smile, 1 = wide "O / OUCH!")
+  let mouthVal = 0;
+  let mouthUntil = 0;
+  let speaking = getAvatarSpeaking();
+  let lipShape: LipShape = getAvatarLipShape();
+
+  let leanX = 0;
+  let leanY = 0;
+  let lvX = 0;
+  let lvY = 0;
+  let tiltX = 0;
+  let tiltY = 0;
+  let wantLean: [number, number] = [0, 0];
+  let hairI = -1;
+  let gazeLX = 0;
+  let gazeLY = 0;
+  let gazeRX = 0;
+  let gazeRY = 0;
+  let lastScroll = scrollY;
+  let scrollUntil = 0;
+  let wakeTimer = 0;
+
+  const setFace = (name: string, ms: number) => { logical = name; logicalMs = ms; };
+  const setEye = (cell: string, ms: number) => {
+    if (hasRealGazeFrames()) {
+      const f = eyeFileOf(cell);
+      if (tex[f]) { eyeNow = cell; eyeNowMs = ms; }
+    } else {
+      eyeNow = cell;
+    }
+  };
+  const showTex = (name: string, ms: number, now: number) => {
+    if (!tex[name] || name === faceB) return;
+    faceA = (now - fadeT) / fadeMs > 0.5 ? faceB : faceA;
+    faceB = name;
+    fadeT = now;
+    fadeMs = Math.min(70, Math.max(1, ms));
+  };
+
+  function endAct() {
+    act = null; actName = null; actGaze = null; actMouth = 0;
+    wantEyes = null; wantLean = [0, 0];
+    fly.style.opacity = '0'; hand.style.opacity = '0'; lookAt = null;
+    if (handHeld) {
+      handHeld = false; handGrip = false; hand.classList.remove('shut'); brush = null;
     }
   }
 
-  // ---- state ----
-  let ready = false, visible = true, raf = 0, last = performance.now(), simLeft = 0;
-  let pu = 0.5, pv = 0.5, mx = 0, my = 0, awake = false, onHead = false;
-  let pressed = false, downAt = 0, speed = 0, shake = 0, lastX = 0, lastY = 0;
-  let mood: string | null = null, moodUntil = 0, contactHover = false, pulls: number[] = [];
-  let faceA = 'rest', faceB = 'rest', fadeT = 0, nextBlink = 0, blinkUntil = 0;
-  let leanX = 0, leanY = 0, lvX = 0, lvY = 0, tiltX = 0, tiltY = 0;
+  function advance(now: number) {
+    actI += 1;
+    if (!act || actI >= act.length) { endAct(); return; }
+    const [pic, fade, , extras] = act[actI];
+    actT = now;
+    if (pic.startsWith('eye:')) {
+      setFace('rest', fade); setEye(pic.slice(4), fade); wantEyes = pic.slice(4);
+    } else if (pic === 'half' || pic === 'closed') {
+      setFace('rest', fade); setEye(pic, fade); wantEyes = pic;
+    } else {
+      wantEyes = null; setFace(hasFrame(pic) ? pic : 'rest', fade);
+    }
+    if (extras) {
+      if (extras.jolt) poke(...extras.jolt);
+      wantLean = extras.lean ?? [0, 0];
+      actGaze = extras.gaze ?? null;
+      actMouth = extras.mouth ?? 0;
+      if (extras.call) extras.call(now);
+    } else {
+      wantLean = [0, 0]; actGaze = null; actMouth = 0;
+    }
+  }
 
-  const toUv = (x: number, y: number) => { const r = canvas.getBoundingClientRect(); return [((x - r.left) / r.width - 0.5) * OVER + 0.5, ((y - r.top) / r.height - 0.5) * OVER + 0.5]; };
-  const solid = (u: number, v: number) => !!alphaMap && u >= 0 && v >= 0 && u < 1 && v < 1 && alphaMap[((v * 128 | 0) * 128 + (u * 128 | 0)) * 4 + 3] > 40;
-  const show = (n: string, now: number) => {
-    if (!tex[n] || n === faceB) return;
-    faceA = (now - fadeT) / 70 > 0.5 ? faceB : faceA; faceB = n; fadeT = now;
+  function startAct(name: string, now: number) {
+    endAct();
+    actName = name;
+    if (name === 'fly') act = flyAct();
+    else if (name === 'tug') act = tugAct();
+    else if (name === 'hair') act = HAIRS.filter(hasFrame).map(color => [color, 70, 900] as ActStep);
+    else act = staticActs[name] ?? null;
+    if (!act || act.length === 0) { actName = null; return; }
+    actI = -1; actT = now; advance(now);
+  }
+
+  function wake(now: number) {
+    lastInput = now;
+    if (!awake) {
+      awake = true;
+      nextBlink = now + 1800;
+      if (hasFrame('half')) {
+        setEye('half', 90);
+        clearTimeout(wakeTimer);
+        wakeTimer = window.setTimeout(() => { if (awake && !disposed) setEye('rest', 100); }, 110);
+      }
+    }
+    nextIdle = IDLE_MIN_MS + Math.random() * IDLE_SPAN_MS;
+  }
+
+  const toUv = (x: number, y: number): [number, number] => {
+    const r = canvas.getBoundingClientRect();
+    return [((x - r.left) / r.width - 0.5) * OVER + 0.5, ((y - r.top) / r.height - 0.5) * OVER + 0.5];
   };
+  const solid = (u: number, v: number) =>
+    Boolean(alphaMap && u >= 0 && v >= 0 && u < 1 && v < 1 && alphaMap[((v * 128 | 0) * 128 + (u * 128 | 0)) * 4 + 3] > 40);
+  const ringFor = (dx: number, dy: number) =>
+    RING[Math.round(((Math.atan2(-dy, dx) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 8)) % 16];
 
   const onMove = (e: PointerEvent) => {
     if (!visible || !ready) return;
-    const now = performance.now(), dx = e.clientX - lastX, dy = e.clientY - lastY;
-    lastX = e.clientX; lastY = e.clientY; mx = e.clientX; my = e.clientY;
-    [pu, pv] = toUv(mx, my); speed += Math.hypot(dx, dy) * 0.004;
-    if (!awake) { awake = true; nextBlink = now + 1600; }
+    const now = performance.now();
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    [pu, pv] = toUv(e.clientX, e.clientY);
+    speed += Math.hypot(dx, dy) * 0.004;
+    lastPointerMove = now;
+    wake(now);
+    if (act && !pressed) {
+      if (actName === 'doze') { actI = Math.max(actI, act.length - 2); advance(now); }
+      else endAct();
+    }
     onHead = solid(pu, pv);
+    const z = onHead ? zoneAt(pu, pv) : null;
+    if (z !== zone) { zone = z; zoneSince = now; }
     wrap.style.cursor = pressed ? 'grabbing' : onHead ? 'grab' : '';
-    if (onHead && !pressed) poke(pu, pv, dx * 0.00007, dy * 0.00007, 0.06);
+    if (onHead && !pressed) poke(pu, pv, dx * RUB_STRENGTH, dy * RUB_STRENGTH, 0.07);
     if (pressed && brush) {
-      let px = pu - brush.u, py = pv - brush.v; const L = Math.hypot(px, py), lim = 0.065;
-      if (L > 0) { const k = lim * (1 - Math.exp(-L / lim)) / L; px *= k; py *= k; }
+      let px = pu - brush.u;
+      let py = pv - brush.v;
+      const L = Math.hypot(px, py);
+      if (L > 0) {
+        const k = (DRAG_LIMIT * (1 - Math.exp(-L / DRAG_LIMIT))) / L;
+        px *= k; py *= k;
+      }
       brush.px = px; brush.py = py;
+      const pullDist = Math.hypot(px, py);
+      if (pullDist > DRAG_LIMIT * 0.72 && dragVoiceStage < 2) {
+        dragVoiceStage = 2;
+        emitAvatarReaction('hard-pull');
+      } else if (pullDist > DRAG_LIMIT * 0.25 && dragVoiceStage < 1) {
+        dragVoiceStage = 1;
+        emitAvatarReaction('pull');
+      }
     }
   };
+
   const onDown = (e: PointerEvent) => {
-    const [u, v] = toUv(e.clientX, e.clientY); if (!solid(u, v)) return;
-    pressed = true; downAt = performance.now(); takeHold(u, v); mood = null;
-    wrap.setPointerCapture(e.pointerId); e.preventDefault();
+    const now = performance.now();
+    const [u, v] = toUv(e.clientX, e.clientY);
+    if (!solid(u, v)) return;
+    lastPointerMove = now;
+    wake(now); endAct();
+    pressed = true; downAt = now; downU = u; downV = v; dragVoiceStage = 0;
+    takeHold(u, v);
+    moodFace = null;
+    mouthUntil = now + 280;
+    wrap.style.cursor = 'grabbing';
+    wrap.setPointerCapture(e.pointerId);
+    e.preventDefault();
   };
+
   const onUp = () => {
     if (!pressed || !brush) return;
-    const now = performance.now(), L = Math.hypot(brush.px, brush.py);
-    const [du, dv] = [brush.u, brush.v]; pressed = false; brush = null; wrap.style.cursor = onHead ? 'grab' : '';
-    if (L < 0.015 && now - downAt < 380) { mood = 'ouch'; moodUntil = now + 900; poke(du, dv, 0, 0.14, 0.05); return; }
-    pulls = pulls.filter((t) => now - t < 14000); pulls.push(now);
+    const now = performance.now();
+    const L = Math.hypot(brush.px, brush.py);
+    const z = zoneAt(downU, downV);
+    const held = now - downAt;
+    const wasPulled = dragVoiceStage >= 1;
+    pressed = false; brush = null; dragVoiceStage = 0;
+    wrap.style.cursor = onHead ? 'grab' : '';
+    pulls = pulls.filter(t => now - t < 14000);
+    if (L < 0.018 && held < 380) {
+      if (z === 'hair' && HAIRS.some(hasFrame)) {
+        hairI = hairI + 1 >= HAIRS.length ? -1 : hairI + 1;
+        while (hairI >= 0 && !hasFrame(HAIRS[hairI])) hairI = hairI + 1 >= HAIRS.length ? -1 : hairI + 1;
+      } else {
+        const reaction = ZONES.tap[z];
+        if (reaction?.startsWith('act:') && canPlayAct(reaction.slice(4))) startAct(reaction.slice(4), now);
+        else if (reaction) { moodFace = reaction; moodUntil = now + 1100; }
+        mouthUntil = now + (z === 'hair' ? 180 : 320);
+        poke(downU, downV, 0, z === 'hair' ? 0.16 : 0.24, 0.06);
+        emitAvatarReaction('tap');
+      }
+      return;
+    }
+    if (wasPulled && L > DRAG_LIMIT * 0.55) {
+      emitAvatarReaction('release');
+    }
+    pulls.push(now);
     const n = pulls.length;
-    mood = n >= 8 ? 'cry' : n >= 5 ? 'angry' : L > 0.055 ? 'dizzy' : L > 0.03 ? 'scrunch' : 'deadpan';
+    mouthUntil = now + 380 + Math.min(480, L * 4000);
+    moodFace = n >= 8 ? 'cry' : n >= 5 ? 'angry' : L > DRAG_LIMIT * 0.8 ? 'dizzy' : L > DRAG_LIMIT * 0.45 ? 'scrunch' : 'deadpan';
     moodUntil = now + (n >= 5 ? 2600 : 700 + L * 2800);
   };
-  const hoverOn = () => { contactHover = true; }, hoverOff = () => { contactHover = false; mood = 'grin'; moodUntil = performance.now() + 700; };
-  const contactBtns = Array.from(document.querySelectorAll('.contact-btn'));
-  contactBtns.forEach((b) => { b.addEventListener('pointerenter', hoverOn); b.addEventListener('pointerleave', hoverOff); });
-  addEventListener('pointermove', onMove); wrap.addEventListener('pointerdown', onDown);
-  addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+
+  const onLeave = () => { zone = null; };
+  const onScroll = () => {
+    const now = performance.now();
+    if (Math.abs(scrollY - lastScroll) > 2) { scrollUntil = now + 500; lastScroll = scrollY; }
+    wake(now);
+  };
+  const unsubscribeMood = subscribeAvatarMood((mood: ReturnType<typeof getAvatarMood>) => {
+    const wasHover = contactHover;
+    contactHover = mood === 'warm';
+    if (contactHover) { moodFace = 'hearts'; moodUntil = performance.now() + 1e7; }
+    else if (wasHover) { moodFace = 'grin'; moodUntil = performance.now() + 700; }
+  });
+  const unsubscribeSpeaking = subscribeAvatarSpeaking(active => {
+    speaking = active;
+    if (!active) lipShape = { open: 0, width: 1, round: 0 };
+  });
+  const unsubscribePulse = subscribeAvatarLipShape(shape => {
+    lipShape = shape;
+  });
+
+  addEventListener('pointermove', onMove);
+  wrap.addEventListener('pointerdown', onDown);
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onUp);
+  addEventListener('pointerleave', onLeave);
+  addEventListener('scroll', onScroll, { passive: true });
 
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (!visible) { cancelAnimationFrame(raf); raf = 0; }
     else if (ready && !raf && !disposed) { last = performance.now(); raf = requestAnimationFrame(frame); }
-  }); io.observe(wrap);
+  });
+  io.observe(wrap);
+
   const ro = new ResizeObserver(() => {
-    const r = Math.min(devicePixelRatio || 1, 2), b = canvas.getBoundingClientRect();
-    canvas.width = b.width * r; canvas.height = b.height * r; gl.viewport(0, 0, canvas.width, canvas.height);
-  }); ro.observe(canvas);
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const b = canvas.getBoundingClientRect();
+    if (b.width <= 0 || b.height <= 0) return;
+    canvas.width = Math.round(b.width * dpr);
+    canvas.height = Math.round(b.height * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  });
+  ro.observe(canvas);
 
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.04, (now - last) / 1000); last = now;
+    const dt = Math.min(0.04, (now - last) / 1000);
+    last = now;
     if (!ready || !visible) return;
-    speed *= Math.exp(-dt * 6); shake += ((speed > 1.5 ? 1 : 0) - shake) * (1 - Math.exp(-dt * (speed > 1.5 ? 1.2 : 0.9)));
+    const smooth = (rate: number) => 1 - Math.exp(-dt * rate);
 
-    // which picture: pulled > mood > contact hover > shake > blink > rest
-    const pull = brush ? Math.hypot(brush.px, brush.py) : 0;
-    let want = 'rest';
-    if (pressed) want = pull > 0.055 ? 'scared' : pull > 0.03 ? 'ouch' : 'shock';
-    else if (mood && now < moodUntil) want = mood;
-    else if (contactHover) want = 'hearts';
-    else if (shake > 0.55) want = shake > 0.92 ? 'sick' : 'wind';
-    else if (!awake) want = 'closed';
-    else {
-      if (now > nextBlink) { blinkUntil = now + 120; nextBlink = now + 2200 + Math.random() * 3400; }
-      if (now < blinkUntil) want = 'closed';
+    speed *= Math.exp(-dt * 6);
+    shake += ((speed > 1.5 ? 1 : 0) - shake) * smooth(speed > 1.5 ? 1.2 : 0.9);
+
+    if (act) {
+      if (now - actT > act[actI][2]) advance(now);
+    } else if (!pressed && tStart && now - Math.max(lastInput, tStart) > nextIdle) {
+      if (rotation.length === 0) rotation = FULL_ROTATION.filter(canPlayAct);
+      const next = rotation.shift();
+      if (next) startAct(next, now);
+      lastInput = now;
+      nextIdle = IDLE_MIN_MS + Math.random() * IDLE_SPAN_MS;
+      if (!awake) wake(now);
     }
-    show(want, now);
 
-    // head leans toward the pull / cursor; tilt fakes turning the head in 3D
-    const tx = pressed && brush ? brush.px * 0.2 : awake ? Math.max(-0.008, Math.min(0.008, (pu - 0.5) * 0.005)) : 0;
-    const ty = pressed && brush ? brush.py * 0.2 : awake ? Math.max(-0.006, Math.min(0.006, (pv - 0.5) * 0.0035)) : 0;
-    lvX += ((tx + Math.sin(now * 0.0009) * 0.0012 - leanX) * 70 - lvX * 8) * dt; leanX += lvX * dt;
-    lvY += ((ty + Math.sin(now * 0.0013) * 0.0018 - leanY) * 70 - lvY * 8) * dt; leanY += lvY * dt;
-    const k = 1 - Math.exp(-dt * 6);
-    tiltX += ((awake ? Math.max(-1, Math.min(1, (pu - 0.5) * 1.4)) * 0.012 : 0) - tiltX) * k;
-    tiltY += ((awake ? Math.max(-1, Math.min(1, (pv - 0.5) * 1.4)) * 0.008 : 0) - tiltY) * k;
+    const mk = Math.min(1, (now - moveT) / moveMs);
+    const me = mk * mk * (3 - 2 * mk);
+    const buzz = mk >= 1 ? 0.15 : 1;
+    flyPos = [
+      flyFrom[0] + (flyTo[0] - flyFrom[0]) * me + Math.sin(now * 0.02) * 0.012 * buzz,
+      flyFrom[1] + (flyTo[1] - flyFrom[1]) * me + Math.cos(now * 0.027) * 0.012 * buzz,
+    ];
+    place(fly, flyPos[0], flyPos[1]);
 
-    simLeft += dt; let steps = 0;
-    while (simLeft >= H && steps < 9) { step(H); simLeft -= H; steps++; }
+    const hp: [number, number] = [handFrom[0] + (handTo[0] - handFrom[0]) * me, handFrom[1] + (handTo[1] - handFrom[1]) * me];
+    place(hand, hp[0], hp[1]);
+    if (handGrip === 'on' && !handHeld) {
+      takeHold(hp[0], hp[1], 0.22); handHeld = true; hand.classList.add('shut'); handGrip = 'pull';
+    }
+    if (handHeld && brush) { brush.px = hp[0] - brush.u; brush.py = hp[1] - brush.v; }
+    if (handGrip === 'off' && handHeld) { handHeld = false; brush = null; hand.classList.remove('shut'); handGrip = false; }
+
+    // Expression choice & open-mouth stretch intensity
+    let want: string | null = 'rest';
+    const pull = brush ? Math.hypot(brush.px, brush.py) : 0;
+    if (act) want = null;
+    else if (pressed) want = pull > DRAG_LIMIT * 0.85 ? 'scared' : pull > DRAG_LIMIT * 0.45 ? 'ouch' : 'shock';
+    else if (moodFace && now < moodUntil) want = moodFace;
+    else if (shake > 0.55) want = shake > 0.92 ? 'sick' : 'wind';
+    else if (zone && now - zoneSince > 80 && ZONES.hover[zone]) want = ZONES.hover[zone]!;
+    if (want) setFace(hasFrame(want) ? want : 'rest', want === 'rest' ? 110 : 90);
+
+    // Mouth opens progressively wider while dragging/stretching the face,
+    // or lip-syncs to real vowel/consonant shapes while the voice assistant speaks.
+    let mouthTarget = 0;
+    if (pressed) mouthTarget = Math.min(1, 0.35 + (pull / DRAG_LIMIT) * 0.72);
+    else if (now < mouthUntil) mouthTarget = Math.min(0.65, ((mouthUntil - now) / 360) * 0.65);
+    else if (speaking) {
+      const talkOsc = 0.14 + 0.18 * Math.abs(Math.sin(now * 0.0115));
+      mouthTarget = Math.min(0.85, Math.max(lipShape.open, talkOsc * 0.7));
+    } else if (act && actMouth > 0) mouthTarget = actMouth;
+    mouthVal += (mouthTarget - mouthVal) * smooth(mouthTarget > mouthVal ? 26 : 14);
+
+    // Autonomous saccadic wandering (mobile & idle desktop)
+    const isPointerIdle = now - lastPointerMove > AUTO_GAZE_DELAY_MS;
+    if (isPointerIdle && now >= nextAutoGaze) {
+      if (Math.random() < 0.24) autoGazeTarget = [0, 0];
+      else {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = 0.45 + Math.random() * 0.5;
+        autoGazeTarget = [Math.cos(angle) * mag, Math.sin(angle) * mag * 0.72];
+      }
+      nextAutoGaze = now + 1150 + Math.random() * 1950;
+    }
+
+    // Smooth natural blinking (bright lit skin tone — never dims eyes)
+    let targetBlink = 0;
+    if (!pressed && now >= nextBlink) {
+      const elapsed = now - nextBlink;
+      if (elapsed < 65) targetBlink = elapsed / 65;
+      else if (elapsed < 105) targetBlink = 1;
+      else if (elapsed < 205) targetBlink = 1 - (elapsed - 105) / 100;
+      else {
+        targetBlink = 0;
+        if (doubleBlinkPending) { doubleBlinkPending = false; nextBlink = now + 120; }
+        else { doubleBlinkPending = Math.random() < 0.2; nextBlink = now + 2400 + Math.random() * 3200; }
+      }
+    }
+    blinkVal += (targetBlink - blinkVal) * smooth(34);
+
+    // Eyes
+    const usingRealGaze = hasRealGazeFrames();
+    const neutral = logical === 'rest';
+    let targetGL: [number, number] = [0, 0];
+    let targetGR: [number, number] = [0, 0];
+
+    if (neutral) {
+      if (usingRealGaze) {
+        if (wantEyes) setEye(wantEyes, 60);
+        else if (!awake && hasFrame('closed')) setEye('closed', 200);
+        else if (blinkStep >= 0 && hasFrame('closed')) {
+          const s = ((now - blinkT) / 62) | 0;
+          if (s !== blinkStep) {
+            blinkStep = s;
+            if (s === 0) setEye(hasFrame('half') ? 'half' : 'closed', 20);
+            else if (s === 1) setEye('closed', 20);
+            else if (s === 2) setEye(hasFrame('half') ? 'half' : 'closed', 20);
+            else blinkStep = -1;
+          }
+        } else {
+          const target = lookAt
+            ? [lookAt()[0] - 0.5, lookAt()[1] - 0.57]
+            : now < scrollUntil
+              ? [0, 1]
+              : isPointerIdle
+                ? [autoGazeTarget[0] * 0.4, autoGazeTarget[1] * 0.4]
+                : [pu - 0.5, pv - 0.57];
+          setEye(Math.hypot(target[0], target[1]) < 0.13 ? 'rest' : ringFor(target[0], target[1]), 50);
+          if (hasFrame('closed') && now > nextBlink) {
+            blinkStep = 0; blinkT = now;
+            setEye(hasFrame('half') ? 'half' : 'closed', 20);
+            nextBlink = now + 2200 + Math.random() * 3400;
+          }
+        }
+      } else {
+        if (actGaze) {
+          targetGL = [actGaze[0], actGaze[1]];
+          targetGR = [actGaze[2], actGaze[3]];
+        } else if (lookAt) {
+          const p = lookAt();
+          const dxL = p[0] - EYE_LEFT.icx / IMG_SIZE;
+          const dyL = p[1] - EYE_LEFT.icy / IMG_SIZE;
+          const dxR = p[0] - EYE_RIGHT.icx / IMG_SIZE;
+          const dyR = p[1] - EYE_RIGHT.icy / IMG_SIZE;
+          const dL = Math.hypot(dxL, dyL) || 1;
+          const dR = Math.hypot(dxR, dyR) || 1;
+          targetGL = [Math.max(-1, Math.min(1, dxL / Math.max(0.18, dL))), Math.max(-1, Math.min(1, dyL / Math.max(0.18, dL)))];
+          targetGR = [Math.max(-1, Math.min(1, dxR / Math.max(0.18, dR))), Math.max(-1, Math.min(1, dyR / Math.max(0.18, dR)))];
+        } else if (zone === 'nose' && now - zoneSince > 80 && !isPointerIdle) {
+          targetGL = [1, 0.25];
+          targetGR = [-1, 0.25];
+        } else if (now < scrollUntil) {
+          targetGL = [0, 1];
+          targetGR = [0, 1];
+        } else if (isPointerIdle) {
+          targetGL = [autoGazeTarget[0], autoGazeTarget[1]];
+          targetGR = [autoGazeTarget[0], autoGazeTarget[1]];
+        } else {
+          const gx = Math.max(-1, Math.min(1, (pu - 0.5) / 0.52));
+          const gy = Math.max(-1, Math.min(1, (pv - 0.57) / 0.45));
+          targetGL = [gx, gy];
+          targetGR = [gx, gy];
+        }
+      }
+    }
+
+    const eyeLerp = smooth(isPointerIdle ? 11 : 16);
+    gazeLX += (targetGL[0] - gazeLX) * eyeLerp;
+    gazeLY += (targetGL[1] - gazeLY) * eyeLerp;
+    gazeRX += (targetGR[0] - gazeRX) * eyeLerp;
+    gazeRY += (targetGR[1] - gazeRY) * eyeLerp;
+
+    const useProceduralEyes = !usingRealGaze && neutral && hairI < 0 && scleraTex !== null;
+    if (logical !== 'rest') showTex(logical, logicalMs, now);
+    else if (hairI >= 0 && hasFrame(HAIRS[hairI])) showTex(HAIRS[hairI], 70, now);
+    else if (usingRealGaze) showTex(eyeFileOf(eyeNow), eyeNowMs, now);
+    else showTex('rest', 90, now);
+
+    // Subtle head lean + 3D tilt volume + slight tremor when pulled hard
+    const painTremorX = pressed ? Math.sin(now * 0.045) * mouthVal * 0.003 : 0;
+    const painTremorY = pressed ? Math.cos(now * 0.058) * mouthVal * 0.0022 : 0;
+    const tx = (pressed || handHeld ? (brush ? brush.px * 0.2 : 0) : !isPointerIdle ? Math.max(-0.008, Math.min(0.008, (pu - 0.5) * 0.006)) : autoGazeTarget[0] * 0.004) + wantLean[0] + painTremorX;
+    const ty = (pressed || handHeld ? (brush ? brush.py * 0.2 : 0) : !isPointerIdle ? Math.max(-0.006, Math.min(0.006, (pv - 0.55) * 0.004)) : autoGazeTarget[1] * 0.003) + wantLean[1] + painTremorY;
+    lvX += ((tx + Math.sin(now * 0.0009) * 0.0012 - leanX) * 70 - lvX * 8) * dt;
+    lvY += ((ty + Math.sin(now * 0.0013) * 0.0018 - leanY) * 70 - lvY * 8) * dt;
+    leanX += lvX * dt;
+    leanY += lvY * dt;
+
+    const tk = smooth(6);
+    const lookTiltX = isPointerIdle ? autoGazeTarget[0] * 0.6 : Math.max(-1, Math.min(1, (pu - 0.5) * 1.4));
+    const lookTiltY = isPointerIdle ? autoGazeTarget[1] * 0.5 : Math.max(-1, Math.min(1, (pv - 0.55) * 1.4));
+    tiltX += (lookTiltX * 0.012 - tiltX) * tk;
+    tiltY += (lookTiltY * 0.008 - tiltY) * tk;
+
+    simLeft += dt;
+    let steps = 0;
+    while (simLeft >= H && steps < 9) { step(H); simLeft -= H; steps += 1; }
     if (steps === 9) simLeft = 0;
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const n = j * M + i, edge = i === 0 || j === 0 || i === N || j === N;
-      sx[n] = edge ? ux[n] : (ux[n] * 4 + ux[n - 1] + ux[n + 1] + ux[n - M] + ux[n + M]) / 8;
-      sy[n] = edge ? uy[n] : (uy[n] * 4 + uy[n - 1] + uy[n + 1] + uy[n - M] + uy[n + M]) / 8;
+
+    for (let j = 0; j < M; j += 1) {
+      for (let i = 0; i < M; i += 1) {
+        const k = j * M + i;
+        const edge = i === 0 || j === 0 || i === N || j === N;
+        sx[k] = edge ? ux[k] : (ux[k] * 4 + ux[k - 1] + ux[k + 1] + ux[k - M] + ux[k + M]) / 8;
+        sy[k] = edge ? uy[k] : (uy[k] * 4 + uy[k - 1] + uy[k + 1] + uy[k - M] + uy[k + M]) / 8;
+      }
     }
     untangle();
-    for (let n = 0, o = 0; n < count; n++) {
-      dyn[o++] = sx[n]; dyn[o++] = sy[n];
-      const r = n % M, c = (n / M) | 0; let s = 1;
-      if (r > 0 && r < N && c > 0 && c < N) s = Math.max(0.93, Math.min(1.07, 1 - ((sx[n + 1] - sx[n - 1]) + (sy[n + M] - sy[n - M])) * 1.0));
-      dyn[o++] = s;
+    for (let k = 0, o = 0; k < count; k += 1) {
+      dyn[o++] = sx[k];
+      dyn[o++] = sy[k];
+      const r = k % M;
+      const c = (k / M) | 0;
+      let shade = 1;
+      if (r > 0 && r < N && c > 0 && c < N) {
+        shade = Math.max(0.92, Math.min(1.08, 1 - ((sx[k + 1] - sx[k - 1]) + (sy[k + M] - sy[k - M])) * 1.1));
+      }
+      dyn[o++] = shade;
     }
-    gl!.bindBuffer(gl!.ARRAY_BUFFER, dynBuf); gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, dyn);
-    gl!.clear(gl!.COLOR_BUFFER_BIT);
-    gl!.activeTexture(gl!.TEXTURE0); gl!.bindTexture(gl!.TEXTURE_2D, tex[faceA] || tex.rest);
-    gl!.activeTexture(gl!.TEXTURE1); gl!.bindTexture(gl!.TEXTURE_2D, tex[faceB] || tex.rest);
-    gl!.uniform1f(U('fade'), Math.min(1, (now - fadeT) / 70));
-    gl!.uniform2f(U('lean'), leanX, leanY); gl!.uniform2f(U('tilt'), tiltX, tiltY);
-    gl!.drawElements(gl!.TRIANGLES, idx.length, gl!.UNSIGNED_SHORT, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn);
+
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, (useProceduralEyes ? scleraTex : tex[faceA]) || tex.rest);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, (useProceduralEyes ? scleraTex : tex[faceB]) || tex.rest);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tex.rest);
+    gl.uniform1f(uFade, useProceduralEyes ? 1 : Math.min(1, (now - fadeT) / fadeMs));
+    gl.uniform1f(uEyeRig, useProceduralEyes ? 1 : 0);
+    gl.uniform1f(uBlinkVal, useProceduralEyes ? blinkVal : 0);
+    gl.uniform1f(uMouthOpen, useProceduralEyes ? mouthVal : 0);
+    gl.uniform2f(
+      uGazeL,
+      (gazeLX * (gazeLX < 0 ? EYE_LEFT.shiftLeft : EYE_LEFT.shiftRight)) / IMG_SIZE,
+      (gazeLY * (gazeLY < 0 ? EYE_LEFT.shiftUp : EYE_LEFT.shiftDown)) / IMG_SIZE,
+    );
+    gl.uniform2f(
+      uGazeR,
+      (gazeRX * (gazeRX < 0 ? EYE_RIGHT.shiftLeft : EYE_RIGHT.shiftRight)) / IMG_SIZE,
+      (gazeRY * (gazeRY < 0 ? EYE_RIGHT.shiftUp : EYE_RIGHT.shiftDown)) / IMG_SIZE,
+    );
+    gl.uniform2f(uLean, leanX, leanY);
+    gl.uniform2f(uTilt, tiltX, tiltY);
+    gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
   }
 
   (async () => {
-    await take('rest'); if (!tex.rest || disposed) return;
-    fallback.style.visibility = 'hidden'; ready = true;
+    const baseImg = await load('rest');
+    if (!baseImg || disposed) return;
+    tex.rest = uploadSource(baseImg);
+    const built = buildCleanScleraAndSkin(baseImg);
+    scleraTex = uploadSource(built.canvas);
+    gl.uniform3f(uLidColL, built.lidColL[0], built.lidColL[1], built.lidColL[2]);
+    gl.uniform3f(uLidColR, built.lidColR[0], built.lidColR[1], built.lidColR[2]);
+
+    const hitCanvas = document.createElement('canvas');
+    hitCanvas.width = hitCanvas.height = 128;
+    const hitCtx = hitCanvas.getContext('2d', { willReadFrequently: true })!;
+    hitCtx.drawImage(baseImg, 0, 0, 128, 128);
+    alphaMap = hitCtx.getImageData(0, 0, 128, 128).data;
+
+    fallback.style.visibility = 'hidden';
+    ready = true;
+    tStart = performance.now();
     if (visible) raf = requestAnimationFrame(frame);
-    await Promise.all(availableExpressions.map(take));
+
+    const extras = [...availableFiles].filter(name => name !== 'rest');
+    let i = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(6, extras.length) }, async () => {
+        while (i < extras.length && !disposed) {
+          const name = extras[i++];
+          const img = await load(name);
+          if (img && !disposed) tex[name] = uploadSource(img);
+        }
+      }),
+    );
   })();
 
   return () => {
     disposed = true;
+    endAct();
+    clearTimeout(wakeTimer);
     fallback.style.removeProperty('visibility');
-    cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
+    wrap.style.removeProperty('cursor');
+    cancelAnimationFrame(raf);
+    unsubscribeMood();
+    unsubscribeSpeaking();
+    unsubscribePulse();
+    io.disconnect();
+    ro.disconnect();
     Object.values(tex).forEach(texture => gl.deleteTexture(texture));
-    gl.deleteBuffer(restBuffer); gl.deleteBuffer(dynBuf); gl.deleteBuffer(indexBuffer);
-    gl.deleteProgram(pr); gl.deleteShader(vertexShader); gl.deleteShader(fragmentShader);
-    removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+    if (scleraTex) gl.deleteTexture(scleraTex);
+    gl.deleteBuffer(restBuffer);
+    gl.deleteBuffer(dynBuf);
+    gl.deleteBuffer(indexBuffer);
+    gl.deleteProgram(pr);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    removeEventListener('pointermove', onMove);
     wrap.removeEventListener('pointerdown', onDown);
-    contactBtns.forEach((b) => { b.removeEventListener('pointerenter', hoverOn); b.removeEventListener('pointerleave', hoverOff); });
+    removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onUp);
+    removeEventListener('pointerleave', onLeave);
+    removeEventListener('scroll', onScroll);
   };
 }

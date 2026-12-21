@@ -126,3 +126,84 @@ test('every Lights Out size can be solved with legal presses', () => {
     else assert.equal(canAdvance(s),false);
   }
 });
+
+test('new endless arcade cabinets restore cleanly and escalate difficulty past level 3', async () => {
+  const { revealCell, toggleFlag, minesSpec } = await import('../src/arcade/mines.ts');
+  const { pressSimon, simonTempo } = await import('../src/arcade/simon.ts');
+  const { hitCell, whackWindow } = await import('../src/arcade/whack.ts');
+  const { clickReactionTarget, reactionWindow } = await import('../src/arcade/reaction.ts');
+  const { guessLetter, cipherMaxWrong } = await import('../src/arcade/cipher.ts');
+  const { dropPlayerDisc } = await import('../src/arcade/connect4.ts');
+  const { flappyLevel } = await import('../src/arcade/flappy.ts');
+  const { dinoLevel } = await import('../src/arcade/dino.ts');
+  const { catcherLevel } = await import('../src/arcade/catcher.ts');
+
+  for (const id of ['flappy','dino','asteroids','catcher','frogger','mines','simon','whack','reaction','cipher','connect4']) {
+    const fresh = newGame(id);
+    assert.ok(restore(id, fresh), `restore failed for ${id}`);
+  }
+
+  // Endless level-advance works past level 3 for new level games
+  for (const [id, result] of [
+    ['asteroids','Sector cleared'],
+    ['frogger','Node reached'],
+    ['mines','Field cleared'],
+    ['simon','Sequence cleared'],
+    ['whack','Wave cleared'],
+    ['reaction','Round cleared'],
+    ['cipher','Cipher cracked'],
+    ['connect4','You win'],
+  ]) {
+    assert.equal(canAdvance({ id, level: 4, result }), true, `${id} should advance beyond level 3`);
+    const lvl5 = nextRound({ ...newGame(id), level: 4, result, score: 150 });
+    assert.equal(lvl5.level, 5);
+    assert.equal(lvl5.score, 150);
+  }
+
+  // Difficulty scaling checks
+  assert.ok(minesSpec(4).size > minesSpec(1).size);
+  assert.ok(minesSpec(4).mineCount > minesSpec(1).mineCount);
+  assert.ok(simonTempo(5) < simonTempo(1));
+  assert.ok(whackWindow(5) < whackWindow(1));
+  assert.ok(reactionWindow(5) < reactionWindow(1));
+  assert.ok(cipherMaxWrong(7) < cipherMaxWrong(1));
+
+  // Mines safe first click + flag toggle
+  const m = newGame('mines');
+  assert.equal(toggleFlag(m, 0), true);
+  assert.equal(toggleFlag(m, 0), true);
+  const first = revealCell(m, 7);
+  assert.ok(first === 'open' || first === 'clear');
+
+  // Simon sequence completion advances level
+  const si = newGame('simon');
+  si.phase = 'input';
+  for (const pad of si.sequence) pressSimon(si, pad);
+  assert.equal(si.result, 'Sequence cleared');
+
+  // Whack hitting goal clears wave
+  const w = newGame('whack');
+  w.hits = w.goal - 1; w.kind = 'bug';
+  assert.equal(hitCell(w, w.active), 'clear');
+
+  // Reaction click records ms and clears round
+  const r = newGame('reaction');
+  r.hits = r.goal - 1; r.elapsed = 240;
+  assert.equal(clickReactionTarget(r), 'clear');
+  assert.equal(r.lastMs, 240);
+
+  // Cipher cracking full word
+  const c = newGame('cipher');
+  for (const ch of new Set(c.word)) guessLetter(c, ch);
+  assert.equal(c.result, 'Cipher cracked');
+
+  // Connect 4 immediate vertical win
+  const c4 = newGame('connect4');
+  c4.cells[5 * 7 + 3] = 1; c4.cells[4 * 7 + 3] = 1; c4.cells[3 * 7 + 3] = 1;
+  assert.equal(dropPlayerDisc(c4, 3), 'win');
+
+  // Endless score-driven level helpers
+  const fl = newGame('flappy'); fl.gates = 10; assert.equal(flappyLevel(fl), 3);
+  const dn = newGame('dino'); dn.distance = 250; assert.equal(dinoLevel(dn), 3);
+  const ct = newGame('catcher'); ct.caught = 16; assert.equal(catcherLevel(ct), 3);
+});
