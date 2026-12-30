@@ -22,7 +22,7 @@ export default function ContactSection() {
   const avatarActive = hovered || focused || formActivity === 'sending' || formActivity === 'success';
   const companionNote =
     formActivity === 'success'
-      ? 'Message received — thanks for reaching out!'
+      ? 'Opening your email app — thanks for reaching out!'
       : formActivity === 'sending'
         ? 'Sending your message…'
         : formActivity === 'error'
