@@ -1,0 +1,109 @@
+{
+  "welcome/intro": "Hey there! I'm En Bee. Welcome to my portfolio! I'm Nih-ved, and this is where I share my projects, my experiences, the things I've learned, and a little about myself. Before we get started, what should I call you?",
+  "welcome/greeting-morning": "Good morning! So glad you stopped by. Scroll around freely and I'll walk you through each part, or tap one of the quick buttons below and I'll take you right there! Oh, and try dragging my face when you're at the top.",
+  "welcome/greeting-afternoon": "Good afternoon! So glad you stopped by. Scroll around freely and I'll walk you through each part, or tap one of the quick buttons below and I'll take you right there! Oh, and try dragging my face when you're at the top.",
+  "welcome/greeting-evening": "Good evening! So glad you stopped by. Scroll around freely and I'll walk you through each part, or tap one of the quick buttons below and I'll take you right there! Oh, and try dragging my face when you're at the top.",
+  "welcome/greeting-generic": "Nice to meet you! So glad you stopped by. Scroll around freely and I'll walk you through each part.",
+  "welcome/greeting-skip": "No worries! Glad you're here. Scroll around at your own pace and I'll share the story behind each part, or tap a quick prompt anytime.",
+  "welcome/rename": "Of course! What should I call you instead?",
+
+  "home/simple": "Alright, here's the starting line. I'm Nih-ved. I like building useful software and figuring out how to keep it safe. Oh, and go ahead and drag my face if you want to test it out!",
+  "home/technical": "The hero portrait runs on a real-time WebGL elastic mesh with shader-driven eye tracking, warm skin-matched blinking, and mouth lip-sync tied directly to my voice engine.",
+  "home/deep": "Instead of shipping heavy 3D runtime assets, I kept the portrait on a single seventy-two by seventy-two damped-wave WebGL sheet with a fixed step and an anti-fold untangle pass so it stays smooth on laptops and phones.",
+  "home/return": "Back at the top! No rush, jump anywhere you want.",
+
+  "about/simple": "Here's a little more about me. I learn best when I actually build something and put it in someone's hands, whether it's a web app, a Malayalam interface, or a security experiment.",
+  "about/technical": "I work across the full lifecycle: React and TypeScript on the frontend, Fast A P I or Node on the backend, and security research around password predictability and safe A P I boundaries.",
+  "about/deep": "My story lenses below trace three habits across my builds: writing interfaces in both English and Malayalam, designing separate views for real user roles, and validating trust before data ever reaches core logic.",
+  "about/return": "Hey, back on About Me! Feel free to tap the story lenses to see how those ideas show up in real code.",
+
+  "skills/simple": "Okay, let's talk about the tools I actually use. Instead of a boring wall of buzzwords, click any skill pill here and it lights up the real projects where I used it.",
+  "skills/technical": "My stack groups into six areas: programming languages like Python, TypeScript, and C; React and Next.js frontends; Fast A P I, Node, and Postgres backends; A I and vision; cybersecurity; and spatial tooling.",
+  "skills/deep": "Every pill runs a live reverse-lookup against the verified project metadata array, keeping the skill map honest by tying each capability straight back to source-backed builds instead of made-up percentage bars.",
+  "skills/return": "Back at the stack grid! Click any skill if you missed which projects connect to it.",
+  "skills/select": "Good eye! I've filtered the grid to show the verified projects where I actually used that tool.",
+
+  "experience/simple": "Here's where a lot of my hands-on learning happened: cybersecurity training with Techbyheart and Corizo, presenting a paper at I C S T 2025, and workshops around Kerala.",
+  "experience/technical": "The Techbyheart internship focused on network fundamentals and vulnerability scanning, Corizo covered threat analysis and secure coding, and I C S T 2025 featured my Video Transcript Summarizer web app.",
+  "experience/deep": "You can filter the timeline by internships, achievements, or certifications. Every entry, date, and organization comes straight from my verified resume, nothing padded or invented.",
+  "experience/return": "Back on my timeline. Feel free to switch between internships, achievements, and certifications.",
+
+  "education/simple": "This is the academic side of the journey. I finished my Computer Science degree at Sree Buddha College of Engineering, and I'm now doing my M Tech in Cybersecurity at Digital University Kerala.",
+  "education/technical": "My B Tech covered data structures, databases, networks, and software engineering, while my M Tech dives deeper into application security, entropy research, and secure systems.",
+  "education/deep": "Paired with N P T E L coursework in C programming, the academic track reinforces the practical software builds you'll see right below.",
+  "education/return": "Back at my education cards. Take a look at the coursework whenever you like.",
+
+  "beyond/simple": "Not everything happens inside an editor! When I step away from coding, I'm usually gaming, watching anime, exploring new tech, or tinkering with creative 3D ideas.",
+  "beyond/technical": "Funny enough, those hobbies feed straight back into my builds. Gaming pushes real-time responsiveness, anime influences pacing and motion, and 3D tinkering inspired the interactive portrait and arcade.",
+  "beyond/deep": "Keeping a habit of small hands-on prototypes lets me test unfamiliar ideas low-stakes before ever folding them into full-stack or security projects.",
+  "beyond/return": "Back off the keyboard. Feel free to jump straight down to the arcade from the Gaming card.",
+
+  "projects/simple": "Alright, this is one of my favourite parts! Every project here started with a real problem or a fun idea. Open any card and I'll walk you through it.",
+  "projects/technical": "The spotlight carousel covers full-stack web apps, React Native mobile apps, computer vision accessibility tools, and Python security research, each backed by real GitHub source code.",
+  "projects/deep": "Every case study separates problem, idea, approach, lessons learned, and actual status so both recruiters and engineers can inspect real trade-offs instead of vague marketing slogans.",
+  "projects/return": "You're back at my projects! Click any card or case study and I'll explain how it works.",
+
+  "github/simple": "Here's my live GitHub profile. Just below, the green squares show how consistently I've been shipping and committing code across the year.",
+  "github/technical": "This fetches real public repository and contribution calendar data through a cached serverless endpoint so no GitHub token is ever exposed to the browser.",
+  "github/deep": "Responses carry CDN cache headers plus a seven-day local stale snapshot fallback so the heatmap stays readable even if GitHub temporarily rate-limits anonymous traffic.",
+  "github/return": "Back at GitHub. Scroll slightly lower if you want to flip between years on the heatmap.",
+
+  "security/simple": "Here's the security side of what I do. Try typing a password in the sandbox. I'll show you why some passwords that look strong are actually pretty predictable, and nothing leaves your browser.",
+  "security/technical": "The live sandbox compares naive Shannon bit estimates against pattern-adjusted predictability inspired by my Password Mutation Analyzer research, alongside a four-gate defense blueprint.",
+  "security/deep": "Those four gates map directly to real files in this repository: payload size limits, rate throttling, safe response headers, and server-side token isolation.",
+  "security/return": "Back in Security Minded! Test another password pattern or check the defense blueprint.",
+
+  "terminal/simple": "Okay, enough serious coding for a minute! Try running a command in the terminal or launch any of the twenty retro arcade games. I'll stay quiet while you're actually playing.",
+  "terminal/technical": "The terminal runs strictly read-only portfolio commands with autocomplete, and the arcade uses pure TypeScript game engines, Web Audio chiptune synthesis, and localStorage progress.",
+  "terminal/deep": "The entire twenty-game player is lazy-loaded so it adds zero bloat to initial load, supports endless escalating difficulty on newer cabinets, and tracks X P ranks locally without touching a server.",
+  "terminal/return": "Back at the arcade! Try beating your personal best or climbing to the next rank.",
+
+  "contact/simple": "And that brings us to the end! If you want to chat, collaborate on an idea, or grab my resume, everything you need is right here.",
+  "contact/technical": "The contact form submits to a rate-limited serverless endpoint with schema validation, payload bounds, and server-only email delivery credentials.",
+  "contact/deep": "Both client and server enforce explicit field limits, returning safe non-leaking errors when delivery environment keys aren't configured.",
+  "contact/return": "Still hanging out here? Feel free to copy my email or drop a quick message!",
+
+  "projects/brnweb/simple": "Oh, you opened Burn Web! Imagine having a rough day and wanting a laugh in English or Malayalam. Burn Web gives you a playful roast or shareable card, and checks for real distress first so it can point people to support instead. Want the technical breakdown too?",
+  "projects/brnweb/technical": "Burn Web combines React, TypeScript, Veet, and Soopa-base. The app screens the input first, then chooses a response from eleven mood categories. A canvas draws the share card. Right now its status is Public demo.",
+  "projects/brnweb/deep": "Here's what stood out while building Burn Web: a joke can land very differently when someone writes about genuine distress. The support check belongs before the app picks a joke, including when the optional service is offline.",
+
+  "projects/vaakyasign/simple": "Oh, you opened Vaak-ya Sign! It is all about bridging sign language and written Malayalam. You can explore a phrase through a signing 3D avatar, or send a sign video to translate the other way. Want the technical breakdown too?",
+  "projects/vaakyasign/technical": "Vaak-ya Sign combines React, Three.js, Fast A P I, and Pie Torch. The React app separates text-to-animation and video-to-text routes, while a Python service handles sign video and model inference. Right now its status is Research prototype.",
+  "projects/vaakyasign/deep": "Here's what stood out while building Vaak-ya Sign: a signing viewer needs an explicit link between a recognized word and an available animation clip. The two sides can then be developed independently.",
+
+  "projects/password/simple": "Oh, you opened Password Mutation Analyzer! Most password meters just count length and symbols. This looks closer at human habits, comparing simple rules with how predictable a password really is. Want the technical breakdown too?",
+  "projects/password/technical": "Password Mutation Analyzer combines Python, Streamlit, pandas, and Z X C V B N. The Python analysis records the scores side by side and plots their differences in an interactive Streamlit view. Right now its status is Published research code.",
+  "projects/password/deep": "Here's what stood out while building Password Mutation Analyzer: keeping the individual scores visible makes it possible to explain a disagreement that a single strength label would hide.",
+
+  "projects/bus-management/simple": "Oh, you opened SchoolBus Management System! School transport involves a lot of moving parts. This mobile app puts routes, attendance, and records in one place, showing different screens to school staff, drivers, and parents. Want the technical breakdown too?",
+  "projects/bus-management/technical": "SchoolBus Management System combines React Native, Expo Router, TypeScript, and Soopa-base. Expo Router groups the admin, driver, and parent screens, and the admin layout reads the current user's school before loading details.",
+  "projects/bus-management/deep": "Here's what stood out while building SchoolBus Management System: a role determines the navigation, but the school identifier also matters when deciding which records a screen should request.",
+
+  "projects/naam/simple": "Oh, you opened Naam! Imagine someone notices garbage dumped near a canal. Naam lets residents report the problem in Malayalam, attach its exact map location, and track follow-up with local officers. Want the technical breakdown too?",
+  "projects/naam/technical": "Naam combines React, TypeScript, Fast A P I, Post-gres Q L, and Post G I S. The React map captures a location, while Fast A P I and Post G I S support the citizen, authority, and field-officer views over those reports. Right now its status is Public demo.",
+  "projects/naam/deep": "Here's what stood out while building Naam: the map and the form need to agree on a location. Keeping that data attached to the report makes it intelligible as responsibility changes hands.",
+
+  "projects/smart-resume/simple": "Oh, you opened Smart Resume A I! Instead of rewriting your resume from scratch for every job, it keeps one profile, compares your wording against a job description, and exports a clean PDF. Want the technical breakdown too?",
+  "projects/smart-resume/technical": "Smart Resume A I combines React Native, Expo, TypeScript, Soopa-base, and Gemini. React Native forms collect the profile, Soopa-base stores it, Gemini supplies feedback, and Expo Print renders the resume for export.",
+  "projects/smart-resume/deep": "Here's what stood out while building Smart Resume A I: separating the resume data from the print layout lets a single profile feed both the editing screen and the exported document.",
+
+  "projects/pitchpulse/simple": "Oh, you opened PitchPulse A I! It's a football dashboard where fans can browse fixtures, compare squad stats, and experiment with tactical formations in one place. Want the technical breakdown too?",
+  "projects/pitchpulse/technical": "PitchPulse A I combines React, Veet, Ree-charts, and Express. The React frontend uses Ree-charts for squad comparisons, separating its match A P I and example data from the forecasting service.",
+  "projects/pitchpulse/deep": "Here's what stood out while building PitchPulse A I: showing the upcoming fixture and the inputs to a simulation separately makes it easier to tell which numbers describe a match and which describe a scenario.",
+
+  "projects/department-library/simple": "Oh, you opened Department Library! Knowing a book exists doesn't tell you if it's on the shelf. This portal puts the department catalogue and borrowing history together for both students and staff. Want the technical breakdown too?",
+  "projects/department-library/technical": "Department Library combines React, Bootstrap, Express, and MongoDB. The project uses role-specific access and records borrowing and return dates for circulation. Right now its status is Public demo.",
+  "projects/department-library/deep": "Here's what stood out while building Department Library: availability changes with each loan. The catalogue and the circulation record need to describe the same copy consistently.",
+
+  "projects/malayalam-qa/simple": "Oh, you opened Malayalam Q and A! Reading through long scanned Malayalam PDFs takes forever. This tool lets you ask a question and inspect the exact passage, extracted answer, and a small knowledge graph side by side. Want the technical breakdown too?",
+  "projects/malayalam-qa/technical": "Malayalam Q and A combines Python, Flask, Transformers, Face search, and NetworkX. The Flask project combines text extraction and OCR with embeddings, Face search, and a transformer model.",
+  "projects/malayalam-qa/deep": "Here's what stood out while building Malayalam Q and A: a retrieved passage and a short extracted answer help answer different questions about the same document. Showing both leaves the context available for inspection.",
+
+  "quick/best-work": "Good question! If you only check out three, look at Vaak-ya Sign for Malayalam sign language, Naam for civic reporting, and Password Mutation Analyzer for security research. Open any card and I'll break it down.",
+  "quick/play": "Alright, break time! Pick any of the twenty arcade games or poke around the terminal. I'll stay quiet once a game opens so you can focus.",
+
+  "reactions/tap": "Hey! Boop! Haha, be gentle!",
+  "reactions/pull": "Ow! Hey, watch the cheeks! My face actually stretches!",
+  "reactions/hard-pull": "Owwww! Stop pulling so hard! You're gonna ruin my hair!",
+  "reactions/release": "Phew! Back in one piece. Good bounce back!"
+}

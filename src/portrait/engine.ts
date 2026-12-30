@@ -43,25 +43,29 @@ const H = 1 / 240;
 // Exact pixel-measured landmarks for /public/portrait/rest.png (1280 x 1280, top-left origin)
 const IMG_SIZE = 1280;
 interface EyeSpec {
-  x0: number; x1: number;
-  icx: number; icy: number; ir: number;
-  tXc: number; tHw: number; tA: number; tB: number; tC: number;
-  bXc: number; bHw: number; bA: number; bB: number; bC: number;
+  x0: number; x1: number; xc: number; hw: number;
+  icx: number; icy: number; rx: number; ry: number;
+  baseOx: number;
+  // Monotonic superellipse eyelid: y = y0 + sign * A * |t|^p + skew * t  (zero polynomial wobble)
+  tY0: number; tA: number; tP: number; tSkew: number;
+  bY0: number; bA: number; bP: number; bSkew: number;
   shiftLeft: number; shiftRight: number; shiftUp: number; shiftDown: number;
 }
 const EYE_LEFT: EyeSpec = {
-  x0: 466, x1: 594,
-  icx: 545.5, icy: 730.0, ir: 33.5,
-  tXc: 530.0, tHw: 64.0, tA: 40.808, tB: 1.413, tC: 706.5,
-  bXc: 530.0, bHw: 64.0, bA: -15.913, bB: -0.152, bC: 766.5,
-  shiftLeft: 24, shiftRight: 7, shiftUp: 3, shiftDown: 4,
+  x0: 469.0, x1: 589.0, xc: 529.0, hw: 60.0,
+  icx: 546.0, icy: 730.2, rx: 33.0, ry: 33.4,
+  baseOx: -10.0,
+  tY0: 706.318, tA: 38.479, tP: 5.0, tSkew: 0.511,
+  bY0: 766.459, bA: 19.542, bP: 4.956, bSkew: 1.397,
+  shiftLeft: 14, shiftRight: 14, shiftUp: 3, shiftDown: 4,
 };
 const EYE_RIGHT: EyeSpec = {
-  x0: 702, x1: 828,
-  icx: 742.5, icy: 729.0, ir: 34.5,
-  tXc: 765.0, tHw: 63.0, tA: 38.624, tB: -2.399, tC: 708.2,
-  bXc: 765.0, bHw: 63.0, bA: -18.568, bB: 0.518, bC: 765.8,
-  shiftLeft: 7, shiftRight: 24, shiftUp: 3, shiftDown: 4,
+  x0: 705.0, x1: 824.0, xc: 764.5, hw: 59.5,
+  icx: 745.1, icy: 730.1, rx: 31.8, ry: 33.0,
+  baseOx: 10.0,
+  tY0: 708.634, tA: 36.537, tP: 5.0, tSkew: 0.706,
+  bY0: 765.53, bA: 18.101, bP: 4.312, bSkew: -1.18,
+  shiftLeft: 14, shiftRight: 14, shiftUp: 3, shiftDown: 4,
 };
 
 // Measured exact mouth seam on rest.png (x=540..740, center=642, seam y=944.5)
@@ -111,46 +115,63 @@ uniform float fade, eyeRig, blinkVal, mouthOpen;
 uniform vec2 gazeL, gazeR;
 uniform vec3 lidColL, lidColR;
 
-float eyeMask(vec2 uv, float x0, float x1, float tXc, float tHw, float tA, float tB, float tC, float bA, float bB, float bC) {
+float lidTop(float t, float y0, float a, float p, float skew) {
+  return y0 + a * pow(max(0.0001, abs(t)), p) + skew * t;
+}
+
+float lidBot(float t, float y0, float a, float p, float skew) {
+  return y0 - a * pow(max(0.0001, abs(t)), p) + skew * t;
+}
+
+float eyeMask(vec2 uv, float x0, float x1, float xc, float hw, float tY0, float tA, float tP, float tSkew, float bY0, float bA, float bP, float bSkew) {
   float px = uv.x * 1280.0;
   float py = uv.y * 1280.0;
-  if (px < x0 - 2.0 || px > x1 + 2.0 || py < 695.0 || py > 775.0) return 0.0;
-  float t = (px - tXc) / tHw;
-  float yt = tA * t * t + tB * t + tC;
-  float yb = bA * t * t + bB * t + bC;
-  float mx = smoothstep(x0 - 1.0, x0 + 1.5, px) * (1.0 - smoothstep(x1 - 1.5, x1 + 1.0, px));
-  float my = smoothstep(yt - 1.0, yt + 1.2, py) * (1.0 - smoothstep(yb - 1.2, yb + 1.0, py));
+  if (px < x0 - 1.5 || px > x1 + 1.5 || py < 698.0 || py > 774.0) return 0.0;
+  float t = (px - xc) / hw;
+  float yt = lidTop(t, tY0, tA, tP, tSkew);
+  float yb = lidBot(t, bY0, bA, bP, bSkew);
+  float mx = smoothstep(x0 - 1.3, x0 + 0.5, px) * (1.0 - smoothstep(x1 - 0.5, x1 + 1.3, px));
+  float my = smoothstep(yt - 1.0, yt + 0.8, py) * (1.0 - smoothstep(yb - 0.6, yb + 1.2, py));
   return mx * my;
 }
 
-vec4 drawEye(vec4 col, vec2 uv, vec2 shift, vec2 irisCenter, float irisR, float mask, float tXc, float tHw, float tA, float tB, float tC, float bA, float bB, float bC, vec3 lidCol) {
+vec4 drawEye(
+  vec4 col, vec2 uv, vec2 shift, vec2 irisCenter, vec2 irisR, float mask,
+  float xc, float hw, float tY0, float tA, float tP, float tSkew, float bY0, float bA, float bP, float bSkew,
+  vec3 lidCol
+) {
   if (mask < 0.004) return col;
+  float px = uv.x * 1280.0;
+  float py = uv.y * 1280.0;
+  float t = (px - xc) / hw;
+  float yt = lidTop(t, tY0, tA, tP, tSkew);
+  float yb = lidBot(t, bY0, bA, bP, bSkew);
+
   vec2 suv = uv - shift;
-  float d = length((suv - irisCenter) * 1280.0);
-  float ia = 1.0 - smoothstep(irisR - 1.6, irisR + 0.8, d);
+  vec2 delta = (suv - irisCenter) * 1280.0;
+  float d = length(vec2(delta.x / irisR.x, delta.y / irisR.y));
+  float ia = 1.0 - smoothstep(0.94, 1.0, d);
   vec4 ic = texture2D(irisTex, suv);
-  vec3 eyeRgb = mix(col.rgb, ic.rgb, ia);
+
+  // Re-apply subtle upper eyelid cast shadow on top edge of shifted iris so it sits inside the socket naturally
+  float ny = clamp((py - yt) / max(1.0, yb - yt), 0.0, 1.0);
+  float irisShade = mix(0.72, 1.0, clamp(ny / 0.22, 0.0, 1.0));
+  vec3 eyeRgb = mix(col.rgb, ic.rgb * irisShade, ia);
 
   if (blinkVal > 0.01) {
-    float px = uv.x * 1280.0;
-    float py = uv.y * 1280.0;
-    float t = (px - tXc) / tHw;
-    float yt = tA * t * t + tB * t + tC;
-    float yb = bA * t * t + bB * t + bC;
-    float upperY = mix(yt, yb - 4.0, blinkVal);
-    float lowerY = mix(yb, yb - 5.0, blinkVal * 0.25);
-    float upperCov = 1.0 - smoothstep(upperY - 2.0, upperY + 1.4, py);
-    float lowerCov = smoothstep(lowerY - 1.2, lowerY + 2.0, py);
-    float lidAmt = clamp(max(upperCov, lowerCov), 0.0, 1.0);
+    float upperY = mix(yt, yb + 0.5, blinkVal);
+    float lidAmt = 1.0 - smoothstep(upperY - 1.8, upperY + 1.2, py);
 
-    // Warm lit skin shading across closing eyelid (no dark dimming!)
-    float curveShade = mix(0.86, 1.04, smoothstep(yt, yb, py));
-    vec3 skinRgb = lidCol * curveShade * col.a;
+    // 3D convex eyelid shading matching Nived's skin tone (no dark dimming or flat patch)
+    float lny = clamp((py - yt) / max(1.0, upperY - yt), 0.0, 1.0);
+    float dome = (0.76 + 0.26 * sin(lny * 3.14159)) * (0.85 + 0.15 * clamp(1.0 - t * t, 0.0, 1.0));
+    vec3 skinRgb = lidCol * dome * col.a;
     eyeRgb = mix(eyeRgb, skinRgb, lidAmt);
 
-    // Clean soft eyelash edge at the descending upper lid
-    float lash = (1.0 - smoothstep(0.8, 3.2, abs(py - upperY))) * smoothstep(0.12, 0.55, blinkVal);
-    eyeRgb = mix(eyeRgb, vec3(0.08, 0.04, 0.03) * col.a, lash * 0.78);
+    // Crisp curved upper eyelash hugging the descending lid, tapering cleanly into both corners
+    float edgeFade = clamp((1.0 - abs(t)) / 0.15, 0.0, 1.0);
+    float lash = (1.0 - smoothstep(1.0, 3.2, abs(py - (upperY - 0.5)))) * smoothstep(0.10, 0.40, blinkVal) * edgeFade;
+    eyeRgb = mix(eyeRgb, vec3(0.055, 0.027, 0.02) * col.a, lash * 0.88);
   }
   return vec4(mix(col.rgb, eyeRgb, mask), col.a);
 }
@@ -215,10 +236,10 @@ void main() {
   }
 
   if (eyeRig > 0.5) {
-    float mL = eyeMask(vUv, ${EYE_LEFT.x0.toFixed(1)}, ${EYE_LEFT.x1.toFixed(1)}, ${EYE_LEFT.tXc.toFixed(1)}, ${EYE_LEFT.tHw.toFixed(1)}, ${EYE_LEFT.tA.toFixed(3)}, ${EYE_LEFT.tB.toFixed(3)}, ${EYE_LEFT.tC.toFixed(1)}, ${EYE_LEFT.bA.toFixed(3)}, ${EYE_LEFT.bB.toFixed(3)}, ${EYE_LEFT.bC.toFixed(1)});
-    float mR = eyeMask(vUv, ${EYE_RIGHT.x0.toFixed(1)}, ${EYE_RIGHT.x1.toFixed(1)}, ${EYE_RIGHT.tXc.toFixed(1)}, ${EYE_RIGHT.tHw.toFixed(1)}, ${EYE_RIGHT.tA.toFixed(3)}, ${EYE_RIGHT.tB.toFixed(3)}, ${EYE_RIGHT.tC.toFixed(1)}, ${EYE_RIGHT.bA.toFixed(3)}, ${EYE_RIGHT.bB.toFixed(3)}, ${EYE_RIGHT.bC.toFixed(1)});
-    c = drawEye(c, vUv, gazeL, vec2(${(EYE_LEFT.icx / IMG_SIZE).toFixed(5)}, ${(EYE_LEFT.icy / IMG_SIZE).toFixed(5)}), ${EYE_LEFT.ir.toFixed(1)}, mL, ${EYE_LEFT.tXc.toFixed(1)}, ${EYE_LEFT.tHw.toFixed(1)}, ${EYE_LEFT.tA.toFixed(3)}, ${EYE_LEFT.tB.toFixed(3)}, ${EYE_LEFT.tC.toFixed(1)}, ${EYE_LEFT.bA.toFixed(3)}, ${EYE_LEFT.bB.toFixed(3)}, ${EYE_LEFT.bC.toFixed(1)}, lidColL);
-    c = drawEye(c, vUv, gazeR, vec2(${(EYE_RIGHT.icx / IMG_SIZE).toFixed(5)}, ${(EYE_RIGHT.icy / IMG_SIZE).toFixed(5)}), ${EYE_RIGHT.ir.toFixed(1)}, mR, ${EYE_RIGHT.tXc.toFixed(1)}, ${EYE_RIGHT.tHw.toFixed(1)}, ${EYE_RIGHT.tA.toFixed(3)}, ${EYE_RIGHT.tB.toFixed(3)}, ${EYE_RIGHT.tC.toFixed(1)}, ${EYE_RIGHT.bA.toFixed(3)}, ${EYE_RIGHT.bB.toFixed(3)}, ${EYE_RIGHT.bC.toFixed(1)}, lidColR);
+    float mL = eyeMask(vUv, ${EYE_LEFT.x0.toFixed(1)}, ${EYE_LEFT.x1.toFixed(1)}, ${EYE_LEFT.xc.toFixed(1)}, ${EYE_LEFT.hw.toFixed(1)}, ${EYE_LEFT.tY0.toFixed(3)}, ${EYE_LEFT.tA.toFixed(3)}, ${EYE_LEFT.tP.toFixed(3)}, ${EYE_LEFT.tSkew.toFixed(3)}, ${EYE_LEFT.bY0.toFixed(3)}, ${EYE_LEFT.bA.toFixed(3)}, ${EYE_LEFT.bP.toFixed(3)}, ${EYE_LEFT.bSkew.toFixed(3)});
+    float mR = eyeMask(vUv, ${EYE_RIGHT.x0.toFixed(1)}, ${EYE_RIGHT.x1.toFixed(1)}, ${EYE_RIGHT.xc.toFixed(1)}, ${EYE_RIGHT.hw.toFixed(1)}, ${EYE_RIGHT.tY0.toFixed(3)}, ${EYE_RIGHT.tA.toFixed(3)}, ${EYE_RIGHT.tP.toFixed(3)}, ${EYE_RIGHT.tSkew.toFixed(3)}, ${EYE_RIGHT.bY0.toFixed(3)}, ${EYE_RIGHT.bA.toFixed(3)}, ${EYE_RIGHT.bP.toFixed(3)}, ${EYE_RIGHT.bSkew.toFixed(3)});
+    c = drawEye(c, vUv, gazeL, vec2(${(EYE_LEFT.icx / IMG_SIZE).toFixed(5)}, ${(EYE_LEFT.icy / IMG_SIZE).toFixed(5)}), vec2(${EYE_LEFT.rx.toFixed(1)}, ${EYE_LEFT.ry.toFixed(1)}), mL, ${EYE_LEFT.xc.toFixed(1)}, ${EYE_LEFT.hw.toFixed(1)}, ${EYE_LEFT.tY0.toFixed(3)}, ${EYE_LEFT.tA.toFixed(3)}, ${EYE_LEFT.tP.toFixed(3)}, ${EYE_LEFT.tSkew.toFixed(3)}, ${EYE_LEFT.bY0.toFixed(3)}, ${EYE_LEFT.bA.toFixed(3)}, ${EYE_LEFT.bP.toFixed(3)}, ${EYE_LEFT.bSkew.toFixed(3)}, lidColL);
+    c = drawEye(c, vUv, gazeR, vec2(${(EYE_RIGHT.icx / IMG_SIZE).toFixed(5)}, ${(EYE_RIGHT.icy / IMG_SIZE).toFixed(5)}), vec2(${EYE_RIGHT.rx.toFixed(1)}, ${EYE_RIGHT.ry.toFixed(1)}), mR, ${EYE_RIGHT.xc.toFixed(1)}, ${EYE_RIGHT.hw.toFixed(1)}, ${EYE_RIGHT.tY0.toFixed(3)}, ${EYE_RIGHT.tA.toFixed(3)}, ${EYE_RIGHT.tP.toFixed(3)}, ${EYE_RIGHT.tSkew.toFixed(3)}, ${EYE_RIGHT.bY0.toFixed(3)}, ${EYE_RIGHT.bA.toFixed(3)}, ${EYE_RIGHT.bP.toFixed(3)}, ${EYE_RIGHT.bSkew.toFixed(3)}, lidColR);
 
     if (cavityShade > 0.5 && mouthMask > 0.004) {
       c.rgb = mix(c.rgb, cavityCol * c.a, mouthMask);
@@ -274,6 +295,14 @@ function sampleMedianSkin(data: Uint8ClampedArray, x0: number, y0: number, x1: n
   return [rs[mid], gs[mid], bs[mid]];
 }
 
+function evalLidTop(eye: EyeSpec, t: number): number {
+  return eye.tY0 + eye.tA * Math.pow(Math.max(0.0001, Math.abs(t)), eye.tP) + eye.tSkew * t;
+}
+
+function evalLidBot(eye: EyeSpec, t: number): number {
+  return eye.bY0 - eye.bA * Math.pow(Math.max(0.0001, Math.abs(t)), eye.bP) + eye.bSkew * t;
+}
+
 function buildCleanScleraAndSkin(img: HTMLImageElement): {
   canvas: HTMLCanvasElement;
   lidColL: [number, number, number];
@@ -287,65 +316,64 @@ function buildCleanScleraAndSkin(img: HTMLImageElement): {
   const imageData = ctx.getImageData(0, 0, size, size);
   const data = imageData.data;
 
-  // Sample Nived's real warm LIT under-eye skin so blinks match naturally (not dark brow shadow!).
-  const lidColL = sampleMedianSkin(data, 485, 782, 565, 798);
-  const lidColR = sampleMedianSkin(data, 725, 782, 805, 798);
+  // Sample Nived's real warm lit under-eye skin, gently deepened for natural closed-lid tone.
+  const rawL = sampleMedianSkin(data, 485, 782, 565, 798);
+  const rawR = sampleMedianSkin(data, 725, 782, 805, 798);
+  const lidColL: [number, number, number] = [rawL[0] * 0.92, rawL[1] * 0.90, rawL[2] * 0.88];
+  const lidColR: [number, number, number] = [rawR[0] * 0.94, rawR[1] * 0.93, rawR[2] * 0.90];
 
+  // Fill the entire eyeball opening inside the exact superellipse contour with seamless 3D-shaded sclera
+  // so ZERO black iris crescent, flat gray circle, or leftover catchlight dot ever peeks out behind shifted irises.
   const paintEye = (eye: EyeSpec) => {
-    const rowColors = new Map<number, [number, number, number]>();
-    for (let y = 702; y <= 768; y += 1) {
-      const rs: number[] = [];
-      const gs: number[] = [];
-      const bs: number[] = [];
-      for (let x = eye.x0; x <= eye.x1; x += 1) {
-        const t = (x - eye.tXc) / eye.tHw;
-        const yt = eye.tA * t * t + eye.tB * t + eye.tC;
-        const yb = eye.bA * t * t + eye.bB * t + eye.bC;
-        if (y < yt || y > yb) continue;
-        if (Math.hypot(x - eye.icx, y - eye.icy) <= eye.ir + 4) continue;
+    const rs: number[] = [];
+    const gs: number[] = [];
+    const bs: number[] = [];
+    for (let y = 718; y <= 760; y += 1) {
+      for (let x = Math.floor(eye.x0) + 6; x <= Math.ceil(eye.x1) - 6; x += 1) {
+        if (Math.hypot(x - eye.icx, y - eye.icy) < eye.rx + 8) continue;
+        const t = (x - eye.xc) / eye.hw;
+        const yt = evalLidTop(eye, t);
+        const yb = evalLidBot(eye, t);
+        if (y < yt + 8 || y > yb - 5) continue;
         const i = (y * size + x) * 4;
         const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-        if (lum > 105 && data[i + 3] > 180) {
+        if (lum > 175 && data[i + 3] > 200) {
           rs.push(data[i]);
           gs.push(data[i + 1]);
           bs.push(data[i + 2]);
         }
       }
-      if (rs.length > 0) {
-        rs.sort((a, b) => a - b);
-        gs.sort((a, b) => a - b);
-        bs.sort((a, b) => a - b);
-        const mid = rs.length >> 1;
-        rowColors.set(y, [rs[mid], gs[mid], bs[mid]]);
-      }
     }
+    rs.sort((a, b) => a - b);
+    gs.sort((a, b) => a - b);
+    bs.sort((a, b) => a - b);
+    const pIdx = Math.min(rs.length - 1, Math.floor(rs.length * 0.65));
+    const baseR = rs.length ? rs[pIdx] : 226;
+    const baseG = gs.length ? gs[pIdx] : 206;
+    const baseB = bs.length ? bs[pIdx] : 200;
 
-    const validRows = [...rowColors.keys()];
-    const fallbackColor = (y: number): [number, number, number] => {
-      const exact = rowColors.get(y);
-      if (exact) return exact;
-      if (validRows.length === 0) return [218, 194, 188];
-      let best = validRows[0];
-      for (const ry of validRows) {
-        if (Math.abs(ry - y) < Math.abs(best - y)) best = ry;
-      }
-      return rowColors.get(best)!;
-    };
-
-    for (let y = 700; y <= 770; y += 1) {
-      const [fr, fg, fb] = fallbackColor(y);
-      for (let x = eye.x0; x <= eye.x1; x += 1) {
-        const t = (x - eye.tXc) / eye.tHw;
-        const yt = eye.tA * t * t + eye.tB * t + eye.tC;
-        const yb = eye.bA * t * t + eye.bB * t + eye.bC;
-        if (y < yt - 1 || y > yb + 1) continue;
-        const d = Math.hypot(x - eye.icx, y - eye.icy);
-        if (d > eye.ir + 5) continue;
-        const blend = Math.max(0, Math.min(1, (eye.ir + 5 - d) / 4));
+    for (let y = 698; y <= 774; y += 1) {
+      for (let x = Math.floor(eye.x0); x <= Math.ceil(eye.x1); x += 1) {
+        const t = (x - eye.xc) / eye.hw;
+        const yt = evalLidTop(eye, t);
+        const yb = evalLidBot(eye, t);
+        if (y < yt - 1.5 || y > yb + 1.5) continue;
+        const mx = Math.max(0, Math.min(1, (x - eye.x0) / 2.2)) * Math.max(0, Math.min(1, (eye.x1 - x) / 2.2));
+        const my = Math.max(0, Math.min(1, (y - yt + 0.8) / 2.0)) * Math.max(0, Math.min(1, (yb + 0.8 - y) / 2.0));
+        const m = mx * my;
+        if (m <= 0.001) continue;
+        const ny = Math.max(0, Math.min(1, (y - yt) / Math.max(1, yb - yt)));
+        const upperSh = 0.64 + 0.36 * Math.pow(Math.min(1, ny / 0.28), 0.75);
+        const lowerSh = 0.86 + 0.14 * Math.min(1, (1 - ny) / 0.16);
+        const edgeSh = 0.86 + 0.14 * Math.max(0, Math.min(1, 1 - t * t * 0.92));
+        const sh = upperSh * lowerSh * edgeSh;
+        const sr = Math.min(255, baseR * sh * (1 + (1 - upperSh) * 0.07));
+        const sg = Math.min(255, baseG * sh * (1 - (1 - upperSh) * 0.03));
+        const sb = Math.min(255, baseB * sh * (1 - (1 - upperSh) * 0.05));
         const i = (y * size + x) * 4;
-        data[i] = Math.round(data[i] * (1 - blend) + fr * blend);
-        data[i + 1] = Math.round(data[i + 1] * (1 - blend) + fg * blend);
-        data[i + 2] = Math.round(data[i + 2] * (1 - blend) + fb * blend);
+        data[i] = Math.round(data[i] * (1 - m) + sr * m);
+        data[i + 1] = Math.round(data[i + 1] * (1 - m) + sg * m);
+        data[i + 2] = Math.round(data[i + 2] * (1 - m) + sb * m);
       }
     }
   };
@@ -1235,12 +1263,12 @@ export function startPortrait({ wrap, canvas, fallback, fly, hand }: PortraitEle
     gl.uniform1f(uMouthOpen, useProceduralEyes ? mouthVal : 0);
     gl.uniform2f(
       uGazeL,
-      (gazeLX * (gazeLX < 0 ? EYE_LEFT.shiftLeft : EYE_LEFT.shiftRight)) / IMG_SIZE,
+      (EYE_LEFT.baseOx + gazeLX * (gazeLX < 0 ? EYE_LEFT.shiftLeft : EYE_LEFT.shiftRight)) / IMG_SIZE,
       (gazeLY * (gazeLY < 0 ? EYE_LEFT.shiftUp : EYE_LEFT.shiftDown)) / IMG_SIZE,
     );
     gl.uniform2f(
       uGazeR,
-      (gazeRX * (gazeRX < 0 ? EYE_RIGHT.shiftLeft : EYE_RIGHT.shiftRight)) / IMG_SIZE,
+      (EYE_RIGHT.baseOx + gazeRX * (gazeRX < 0 ? EYE_RIGHT.shiftLeft : EYE_RIGHT.shiftRight)) / IMG_SIZE,
       (gazeRY * (gazeRY < 0 ? EYE_RIGHT.shiftUp : EYE_RIGHT.shiftDown)) / IMG_SIZE,
     );
     gl.uniform2f(uLean, leanX, leanY);

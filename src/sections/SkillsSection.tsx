@@ -15,7 +15,7 @@ import FadeIn from '../components/FadeIn';
 import FloatingObject from '../components/FloatingObject';
 import SkillBentoVisual from '../components/SkillBentoVisual';
 import { projects, skillGroups, type Project } from '../data/portfolio';
-import { useVoiceAssistant } from '../voice/VoiceAssistantProvider';
+import { useVoiceAssistant } from '../voice/voiceContext';
 
 const domainIcons: Record<string, typeof Braces> = {
   programming: Braces,

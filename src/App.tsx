@@ -15,7 +15,8 @@ import BackToTop from './components/BackToTop';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ArcadeRoom from './arcade/ArcadeRoom';
-import { VoiceAssistantProvider, useVoiceAssistant } from './voice/VoiceAssistantProvider';
+import { VoiceAssistantProvider } from './voice/VoiceAssistantProvider';
+import { useVoiceAssistant } from './voice/voiceContext';
 import type { GameId } from './arcade/catalog';
 import type { Project } from './data/portfolio';
 

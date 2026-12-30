@@ -10,6 +10,11 @@ export default defineConfig(({ mode }) => {
   const socialImage = site ? new URL('/social-card.jpg', site).href : '/social-card.jpg';
   const title = `${storyMeta.concept} · ${profile.name} — ${profile.subtitle}`;
   return {
+    server: {
+      watch: {
+        ignored: ['**/scripts/voice-clone/.venv/**'],
+      },
+    },
     plugins: [react(), {
       name: 'portfolio',
       configureServer(server) { server.middlewares.use(contactMiddleware); server.middlewares.use(githubMiddleware); },

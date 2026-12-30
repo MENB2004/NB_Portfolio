@@ -18,7 +18,7 @@ import {
 import MiniTalkingAvatar from '../components/MiniTalkingAvatar';
 import { NB_WELCOME_DIALOGUE } from './narrationConfig';
 import { SECTION_NARRATIONS, getSectionConfig } from './narrationConfig';
-import { useVoiceAssistant } from './VoiceAssistantProvider';
+import { useVoiceAssistant } from './voiceContext';
 
 export default function VoiceAssistantWidget() {
   const nb = useVoiceAssistant();
@@ -247,6 +247,17 @@ export default function VoiceAssistantWidget() {
                   {showAudio && (
                     <div className="nb-drawer">
                       <label className="nb-slider-row">
+                        <span>Voice</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          value={nb.audioSettings.voiceVolume}
+                          onChange={e => nb.updateAudioSettings({ voiceVolume: Number(e.target.value) })}
+                        />
+                      </label>
+                      <label className="nb-slider-row">
                         <span>Soft SFX</span>
                         <input
                           type="range"
@@ -400,9 +411,9 @@ export default function VoiceAssistantWidget() {
                     </button>
                   </div>
 
-                  {!nb.speechSupported && (
+                  {nb.clipMissing && !nb.isMuted && (
                     <p className="nb-autoplay-hint">
-                      SpeechSynthesis unavailable — captions &amp; lip-sync stay active.
+                      Transcript shown — no voice recording added for this clip yet.
                     </p>
                   )}
                 </motion.aside>

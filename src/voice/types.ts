@@ -3,6 +3,7 @@ import type { Project } from '../data/portfolio';
 export type AssistantStatus = 'idle' | 'speaking' | 'paused' | 'waiting';
 export type WelcomeStage = 'hidden' | 'ask-name' | 'greeting' | 'active';
 export type ExplanationLevel = 'simple' | 'technical' | 'deep';
+export type PlaybackMode = 'audio' | 'caption-only';
 
 export type SectionId =
   | 'home'
@@ -36,6 +37,8 @@ export interface NarrationRequest {
   id: string;
   text: string;
   context: string;
+  clipIds?: string[];
+  gapMs?: number;
   sectionId?: SectionId;
   project?: Project | null;
   level?: ExplanationLevel;
@@ -44,14 +47,8 @@ export interface NarrationRequest {
 
 export interface AudioSettings {
   speechMuted: boolean;
-  sfxVolume: number;      // 0..1
+  voiceVolume: number;    // 0..1 for human-recorded voice narration
+  sfxVolume: number;      // 0..1 for subtle UI chimes & stretch SFX
   ambientEnabled: boolean;
-  ambientVolume: number;  // 0..1
-}
-
-export interface VoiceProfile {
-  rate: number;
-  pitch: number;
-  volume: number;
-  preferredVoices: string[];
+  ambientVolume: number;  // 0..1 for optional quiet ambient pad
 }

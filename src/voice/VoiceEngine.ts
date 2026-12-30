@@ -1,159 +1,162 @@
-// Modular VoiceEngine wrapping browser SpeechSynthesis API.
-// - Ranks Neural/Natural/Online English male voices first for warm friendly clarity.
-// - Listens for async voiceschanged so late-loading browser voices are picked automatically.
-// - Centralized pronunciation dictionary for names and technical terms.
-// - Optional per-utterance rate/pitch overrides (e.g. startled hurting reactions on face drag).
-// - Real word-boundary lip-sync & autoplay-block detection.
+// Centralized human-recorded audio narration engine for Meet NB.
+// - Plays real recorded audio files (.mp3 / .m4a / .ogg / .wav) via a single HTMLAudioElement
+//   for consistent voice quality across Windows, Android, iOS, and all modern browsers.
+// - Supports modular multi-clip sequences (e.g. visitor name clip + greeting clip) with natural pauses.
+// - Uses real Web Audio amplitude envelope analysis when available to drive live portrait lip-sync.
+// - STRICTLY NEVER falls back to robotic browser SpeechSynthesis when a recording is missing:
+//   instead, keeps synchronized captions visible with gentle reading cadence.
 
-import { emitAvatarSpeaking } from '../portrait/avatarEvents';
+import { emitAvatarLipShape, emitAvatarSpeaking } from '../portrait/avatarEvents';
 import { createLipSyncController } from '../portrait/lipSync';
-import type { VoiceProfile } from './types';
+import { resolveClipUrl } from './audioManifest';
 
-export const DEFAULT_VOICE_PROFILE: VoiceProfile = {
-  rate: 0.98,
-  pitch: 1.01,
-  volume: 1.0,
-  preferredVoices: [
-    'Microsoft Prabhat Online (Natural)',
-    'Microsoft Ryan Online (Natural)',
-    'Microsoft Guy Online (Natural)',
-    'Microsoft Christopher Online (Natural)',
-    'Microsoft Eric Online (Natural)',
-    'Microsoft Brian Online (Natural)',
-    'Google UK English Male',
-    'Rishi',
-    'Daniel',
-    'Oliver',
-    'Alex',
-    'Microsoft Mark',
-    'Microsoft David',
-    'Google US English',
-  ],
-};
-
-/** Centralized pronunciation dictionary applied ONLY to spoken audio (captions stay authentic). */
-const PRONUNCIATION_DICT: ReadonlyArray<[RegExp, string]> = [
-  [/\bNived\s*B\.?/gi, 'Nih-ved B'],
-  [/\bNived\b/gi, 'Nih-ved'],
-  [/\bNB\b/g, 'En Bee'],
-  [/\bNAAM\b/g, 'Naam'],
-  [/\bVaakyaSign\b/gi, 'Vaak-ya Sign'],
-  [/\bBRNWEB\b/gi, 'Burn Web'],
-  [/\bPostGIS\b/gi, 'Post G I S'],
-  [/\bPostgreSQL\b/gi, 'Post-gres Q L'],
-  [/\bFastAPI\b/gi, 'Fast A P I'],
-  [/\bSupabase\b/gi, 'Soopa-base'],
-  [/\bSQLAlchemy\b/gi, 'S Q L Alchemy'],
-  [/\bPyTorch\b/gi, 'Pie Torch'],
-  [/\bFAISS\b/g, 'Face'],
-  [/\bRecharts\b/gi, 'Ree-charts'],
-  [/\bVite\b/gi, 'Veet'],
-  [/\bCOLMAP\b/g, 'Call-map'],
-  [/\bzxcvbn\b/gi, 'Z X C V B N'],
-  [/\bICST\s*2025\b/gi, 'I C S T 2025'],
-  [/\bNPTEL\b/gi, 'N P T E L'],
-  [/\bM\.Tech\b/gi, 'M Tech'],
-  [/\bB\.Tech\b/gi, 'B Tech'],
-  [/\bAPI\b/g, 'A P I'],
-  [/\bAPIs\b/g, 'A P Is'],
-  [/\bUI\b/g, 'U I'],
-  [/\bUIs\b/g, 'U Is'],
-  [/\bCLI\b/g, 'C L I'],
-  [/\bAI\b/g, 'A I'],
-  [/—/g, ', '],
-];
-
-export function formatForSpeech(text: string): string {
-  let out = text;
-  for (const [pattern, replacement] of PRONUNCIATION_DICT) {
-    out = out.replace(pattern, replacement);
-  }
-  return out;
-}
-
-function scoreVoice(v: SpeechSynthesisVoice, profile: VoiceProfile): number {
-  const name = v.name;
-  const lang = v.lang.toLowerCase();
-  if (!lang.startsWith('en')) return -100;
-
-  let score = 0;
-  const prefIdx = profile.preferredVoices.findIndex(p => name.includes(p));
-  if (prefIdx >= 0) score += 120 - prefIdx * 5;
-  if (/natural|neural|online|enhanced|premium/i.test(name)) score += 45;
-  if (/male|prabhat|ryan|guy|daniel|rishi|david|mark|christopher|eric|brian|oliver|alex|george/i.test(name)) {
-    score += 24;
-  }
-  if (/en-in/i.test(lang)) score += 12;
-  else if (/en-gb/i.test(lang)) score += 10;
-  else if (/en-us/i.test(lang)) score += 6;
-  return score;
-}
-
-function selectVoice(profile: VoiceProfile): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
-
-  let best: SpeechSynthesisVoice | null = null;
-  let bestScore = -999;
-  for (const v of voices) {
-    const s = scoreVoice(v, profile);
-    if (s > bestScore) {
-      bestScore = s;
-      best = v;
-    }
-  }
-  return best ?? voices[0] ?? null;
+export interface PlayOptions {
+  muted: boolean;
+  volume: number;
+  gapMs?: number;
+  onStart?: (mode: 'audio' | 'caption-only') => void;
+  onEnd?: () => void;
+  onBlocked?: () => void;
+  onMissing?: () => void;
+  onError?: () => void;
 }
 
 export class VoiceEngine {
-  private profile: VoiceProfile;
+  private audio: HTMLAudioElement | null = null;
   private lipSync = createLipSyncController();
   private captionTimer = 0;
-  private blockWatchTimer = 0;
-  private currentUtterance: SpeechSynthesisUtterance | null = null;
+  private gapTimer = 0;
+  private activeToken = 0;
+  private queue: string[] = [];
+  private queueIndex = 0;
+  private currentOptions: PlayOptions | null = null;
+  private currentText = '';
+  private volume = 1;
+  private muted = false;
+  private paused = false;
+  private audioCtx: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
+  private sourceNode: MediaElementAudioSourceNode | null = null;
+  private sampleBuf: Uint8Array<ArrayBuffer> | null = null;
+  private meterRaf = 0;
   public readonly supported: boolean;
 
-  constructor(profile: VoiceProfile = DEFAULT_VOICE_PROFILE) {
-    this.profile = profile;
-    this.supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
-    if (this.supported) {
-      try {
-        // Trigger async voice population on Chrome/Edge right away.
-        window.speechSynthesis.getVoices();
-        window.speechSynthesis.onvoiceschanged = () => {
-          window.speechSynthesis.getVoices();
-        };
-      } catch {
-        // Ignore restricted browser environments.
-      }
+  constructor() {
+    this.supported = typeof window !== 'undefined' && typeof Audio !== 'undefined';
+  }
+
+  private ensureAudio(): HTMLAudioElement | null {
+    if (!this.supported) return null;
+    if (!this.audio) {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      this.audio = el;
+    }
+    return this.audio;
+  }
+
+  private ensureAnalyser(el: HTMLAudioElement) {
+    if (this.analyser || typeof window === 'undefined') return;
+    const Ctor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    try {
+      const ctx = new Ctor();
+      const source = ctx.createMediaElementSource(el);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.65;
+      source.connect(analyser);
+      analyser.connect(ctx.destination);
+      this.audioCtx = ctx;
+      this.sourceNode = source;
+      this.analyser = analyser;
+      this.sampleBuf = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+    } catch {
+      // Safe fallback to cadence lip-sync if analyser cannot attach.
     }
   }
 
-  public speak(
-    displayText: string,
-    options: {
-      muted: boolean;
-      rate?: number;
-      pitch?: number;
-      onStart?: () => void;
-      onEnd?: () => void;
-      onBlocked?: () => void;
-      onError?: () => void;
-    },
-  ) {
+  private startEnvelopeMeter(token: number) {
+    cancelAnimationFrame(this.meterRaf);
+    const analyser = this.analyser;
+    const buf = this.sampleBuf;
+    if (!analyser || !buf) {
+      this.lipSync.scheduleSentence(this.currentText, 1);
+      return;
+    }
+
+    const tick = () => {
+      if (token !== this.activeToken || this.paused) return;
+      analyser.getByteTimeDomainData(buf);
+      let sumSq = 0;
+      for (let i = 0; i < buf.length; i += 1) {
+        const v = (buf[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / buf.length);
+      const open = Math.min(0.92, Math.max(0, (rms - 0.018) * 6.5));
+      emitAvatarLipShape({
+        open,
+        width: 0.94 + open * 0.12,
+        round: open > 0.45 ? 0.35 : 0.08,
+      });
+      this.meterRaf = requestAnimationFrame(tick);
+    };
+    this.meterRaf = requestAnimationFrame(tick);
+  }
+
+  private stopEnvelopeMeter() {
+    cancelAnimationFrame(this.meterRaf);
+    this.meterRaf = 0;
+  }
+
+  public setVolume(vol: number) {
+    this.volume = Math.max(0, Math.min(1, vol));
+    if (this.audio) {
+      this.audio.volume = this.muted ? 0 : this.volume;
+    }
+  }
+
+  public setMuted(muted: boolean) {
+    this.muted = muted;
+    if (this.audio) {
+      this.audio.muted = muted;
+      this.audio.volume = muted ? 0 : this.volume;
+    }
+  }
+
+  /**
+   * Plays one or more recorded human audio clips sequentially with natural gaps.
+   * If no matching recording exists yet (or audio is muted), keeps synchronized text
+   * transcripts active with gentle reading cadence — NEVER using robotic browser TTS.
+   */
+  public play(clipIds: string[], displayText: string, options: PlayOptions) {
     this.cancel();
+    const token = ++this.activeToken;
+    this.currentText = displayText;
+    this.currentOptions = options;
+    this.volume = Math.max(0, Math.min(1, options.volume));
+    this.muted = options.muted;
+    this.paused = false;
 
-    const rate = options.rate ?? this.profile.rate;
-    const pitch = options.pitch ?? this.profile.pitch;
+    const resolved = clipIds
+      .map(id => resolveClipUrl(id))
+      .filter((url): url is string => Boolean(url));
 
-    // Caption-only / muted fallback with live lip-sync cadence.
-    if (!this.supported || options.muted) {
-      options.onStart?.();
+    // Caption-only mode when user muted audio OR real recording has not been provided yet.
+    if (!this.supported || options.muted || resolved.length === 0) {
+      if (resolved.length === 0 && !options.muted) {
+        options.onMissing?.();
+      }
+      options.onStart?.('caption-only');
       emitAvatarSpeaking(true);
-      this.lipSync.scheduleSentence(displayText, rate);
-      const readMs = Math.max(1600, Math.min(9500, displayText.length * 44));
+      this.lipSync.scheduleSentence(displayText, 0.98);
+      const readMs = Math.max(2200, Math.min(9500, displayText.length * 46));
       this.captionTimer = window.setTimeout(() => {
+        if (token !== this.activeToken) return;
         this.lipSync.stop();
         emitAvatarSpeaking(false);
         options.onEnd?.();
@@ -161,87 +164,95 @@ export class VoiceEngine {
       return;
     }
 
-    const spokenText = formatForSpeech(displayText);
+    this.queue = resolved;
+    this.queueIndex = 0;
+    this.playNextInQueue(token);
+  }
 
-    try {
-      const utterance = new SpeechSynthesisUtterance(spokenText);
-      const voice = selectVoice(this.profile);
-      if (voice) utterance.voice = voice;
-      utterance.lang = voice?.lang || 'en-US';
-      utterance.rate = rate;
-      utterance.pitch = pitch;
-      utterance.volume = this.profile.volume;
+  private playNextInQueue(token: number) {
+    if (token !== this.activeToken) return;
+    const opts = this.currentOptions;
+    const el = this.ensureAudio();
+    if (!el || !opts) return;
 
-      let started = false;
-      let sawBoundary = false;
-
-      // Detect browser autoplay block if onstart never fires within 650ms.
-      this.blockWatchTimer = window.setTimeout(() => {
-        if (!started && this.currentUtterance === utterance) {
-          options.onBlocked?.();
-        }
-      }, 650);
-
-      utterance.onstart = () => {
-        started = true;
-        window.clearTimeout(this.blockWatchTimer);
-        emitAvatarSpeaking(true);
-        options.onStart?.();
-        this.captionTimer = window.setTimeout(() => {
-          if (!sawBoundary && this.currentUtterance === utterance) {
-            this.lipSync.scheduleSentence(displayText, rate);
-          }
-        }, 160);
-      };
-
-      utterance.onboundary = event => {
-        if (event.name && event.name !== 'word') return;
-        sawBoundary = true;
-        window.clearTimeout(this.captionTimer);
-        const charIdx = event.charIndex ?? 0;
-        const word = spokenText.slice(charIdx).match(/^[^\s.,!?;:—-]+/)?.[0] ?? '';
-        if (word) this.lipSync.scheduleWord(word, rate);
-      };
-
-      utterance.onend = () => {
-        if (this.currentUtterance !== utterance) return;
-        this.currentUtterance = null;
-        window.clearTimeout(this.captionTimer);
-        window.clearTimeout(this.blockWatchTimer);
-        this.lipSync.stop();
-        emitAvatarSpeaking(false);
-        options.onEnd?.();
-      };
-
-      utterance.onerror = event => {
-        if (this.currentUtterance !== utterance) return;
-        this.currentUtterance = null;
-        window.clearTimeout(this.captionTimer);
-        window.clearTimeout(this.blockWatchTimer);
-        this.lipSync.stop();
-        emitAvatarSpeaking(false);
-        if (event.error === 'not-allowed' || event.error === 'audio-busy') {
-          options.onBlocked?.();
-        } else if (event.error !== 'interrupted' && event.error !== 'canceled') {
-          options.onError?.();
-        }
-      };
-
-      this.currentUtterance = utterance;
-      window.speechSynthesis.speak(utterance);
-    } catch {
+    const url = this.queue[this.queueIndex];
+    if (!url) {
+      this.stopEnvelopeMeter();
       this.lipSync.stop();
       emitAvatarSpeaking(false);
-      options.onBlocked?.();
+      opts.onEnd?.();
+      return;
+    }
+
+    el.src = url;
+    el.muted = this.muted;
+    el.volume = this.muted ? 0 : this.volume;
+
+    el.onended = () => {
+      if (token !== this.activeToken) return;
+      this.stopEnvelopeMeter();
+      this.queueIndex += 1;
+      if (this.queueIndex < this.queue.length) {
+        emitAvatarLipShape({ open: 0, width: 1, round: 0 });
+        const gap = Math.max(80, opts.gapMs ?? 190);
+        this.gapTimer = window.setTimeout(() => this.playNextInQueue(token), gap);
+      } else {
+        this.lipSync.stop();
+        emitAvatarSpeaking(false);
+        opts.onEnd?.();
+      }
+    };
+
+    el.onerror = () => {
+      if (token !== this.activeToken) return;
+      this.stopEnvelopeMeter();
+      this.lipSync.stop();
+      emitAvatarSpeaking(false);
+      opts.onError?.();
+    };
+
+    this.ensureAnalyser(el);
+    if (this.audioCtx?.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (token !== this.activeToken) return;
+          emitAvatarSpeaking(true);
+          if (this.queueIndex === 0) opts.onStart?.('audio');
+          this.startEnvelopeMeter(token);
+        })
+        .catch(err => {
+          if (token !== this.activeToken) return;
+          this.stopEnvelopeMeter();
+          emitAvatarSpeaking(false);
+          const name = err && typeof err === 'object' && 'name' in err ? String(err.name) : '';
+          if (name === 'NotAllowedError') {
+            opts.onBlocked?.();
+          } else {
+            opts.onError?.();
+          }
+        });
+    } else {
+      emitAvatarSpeaking(true);
+      if (this.queueIndex === 0) opts.onStart?.('audio');
+      this.startEnvelopeMeter(token);
     }
   }
 
   public pause() {
+    this.paused = true;
+    window.clearTimeout(this.captionTimer);
+    window.clearTimeout(this.gapTimer);
+    this.stopEnvelopeMeter();
     this.lipSync.stop();
     emitAvatarSpeaking(false);
-    if (this.supported) {
+    if (this.audio && !this.audio.paused) {
       try {
-        window.speechSynthesis.pause();
+        this.audio.pause();
       } catch {
         // Ignore browser pause restrictions.
       }
@@ -249,28 +260,60 @@ export class VoiceEngine {
   }
 
   public resume() {
-    if (this.supported) {
-      try {
-        window.speechSynthesis.resume();
-        emitAvatarSpeaking(true);
-      } catch {
-        // Ignore browser resume restrictions.
+    if (!this.paused) return;
+    this.paused = false;
+    const token = this.activeToken;
+    if (this.audio && this.audio.src && this.queue.length > 0) {
+      if (this.audioCtx?.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
       }
+      this.audio
+        .play()
+        .then(() => {
+          if (token !== this.activeToken) return;
+          emitAvatarSpeaking(true);
+          this.startEnvelopeMeter(token);
+        })
+        .catch(() => {
+          this.currentOptions?.onBlocked?.();
+        });
     }
   }
 
   public cancel() {
+    this.activeToken += 1;
+    this.paused = false;
+    this.queue = [];
+    this.queueIndex = 0;
     window.clearTimeout(this.captionTimer);
-    window.clearTimeout(this.blockWatchTimer);
-    this.currentUtterance = null;
+    window.clearTimeout(this.gapTimer);
+    this.stopEnvelopeMeter();
     this.lipSync.stop();
     emitAvatarSpeaking(false);
-    if (this.supported) {
+    if (this.audio) {
+      this.audio.onended = null;
+      this.audio.onerror = null;
       try {
-        window.speechSynthesis.cancel();
+        this.audio.pause();
+        this.audio.currentTime = 0;
       } catch {
-        // Ignore browser cancel restrictions.
+        // Ignore reset restrictions.
       }
     }
   }
+
+  public dispose() {
+    this.cancel();
+    if (this.sourceNode) {
+      try {
+        this.sourceNode.disconnect();
+      } catch {
+        // Ignore disconnect errors.
+      }
+      this.sourceNode = null;
+    }
+    this.analyser = null;
+    this.audioCtx = null;
+  }
 }
+
